@@ -1,13 +1,13 @@
-<script setup lang="ts">
+<script setup>
 import DashboardChartCategory from "@/components/dashboard/DashboardChartCategory.vue";
-import DashboardCards from "../components/dashboard/DashboardCards.vue";
-import DashboardChart from "../components/dashboard/DashboardChart.vue";
+import DashboardBarChart from "../components/dashboard/DashboardBarChart.vue";
 import DashboardTransactions from "../components/dashboard/DashboardTransactions.vue";
+import CardComponent from "@/components/cards/CardComponent.vue";
+import { calculateBalance, formatCurrency } from "@/helpers/money";
 
-// Exemplo de dados - em um caso real, esses dados viriam de uma API
-const dashboardData = {
-  revenue: 15500,
-  expenses: 9670,
+const apiResponse = {
+  revenue: 12345.67,
+  expenses: 9454.02,
 };
 </script>
 
@@ -16,15 +16,38 @@ const dashboardData = {
     <div class="flex items-center justify-between space-y-2">
       <h2 class="text-3xl font-bold tracking-tight">Dashbdoard</h2>
     </div>
-    <DashboardCards
-      :revenue="dashboardData.revenue"
-      :expenses="dashboardData.expenses"
-    />
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <CardComponent
+        title="Receita Total"
+        icon="sim"
+        :content="formatCurrency(apiResponse.revenue)"
+        content-description="Total de receita para o mês atual"
+      />
+      <CardComponent
+        title="Despesas Totais"
+        :content="formatCurrency(apiResponse.expenses)"
+        content-description="Total de despesas no mês atual"
+      />
+      <CardComponent
+        title="Saldo"
+        :content="
+          formatCurrency(
+            calculateBalance(apiResponse.revenue, apiResponse.expenses)
+          )
+        "
+        content-description="Saldo atual do mês"
+      />
+      <CardComponent
+        title="À Vencer"
+        :content="formatCurrency(124.33)"
+        content-description="Montante que está para vencer (até 7 dias)"
+      />
+    </div>
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
-      <DashboardChart />
+      <DashboardBarChart />
       <DashboardChartCategory />
     </div>
-    <div class="grid grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <DashboardTransactions />
       <DashboardTransactions />
     </div>

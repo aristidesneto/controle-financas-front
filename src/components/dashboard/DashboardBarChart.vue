@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getColorByName } from "@/helpers/colors";
 import { Bar } from "vue-chartjs";
 import {
   Chart as ChartJS,
@@ -42,7 +43,8 @@ const chartData = {
         4500, 5200, 4800, 5800, 6000, 5500, 4500, 5200, 4800, 5800, 6000, 5500,
       ],
       borderColor: "rgb(34, 197, 94)",
-      backgroundColor: "rgba(34, 197, 94, 0.5)",
+      backgroundColor: getColorByName("green").background,
+      // backgroundColor: "rgba(34, 197, 94, 0.8)",
       tension: 0.4,
     },
     {
@@ -51,7 +53,7 @@ const chartData = {
         3200, 3800, 3500, 4200, 4500, 4000, 3200, 3800, 3500, 4200, 4500, 4000,
       ],
       borderColor: "rgb(239, 68, 68)",
-      backgroundColor: "rgba(239, 68, 68, 0.5)",
+      backgroundColor: getColorByName("red").background,
       tension: 0.4,
     },
   ],
@@ -75,7 +77,7 @@ const chartOptions = {
         <CardTitle>Visão Receitas x Despesas</CardTitle>
       </CardHeader>
       <CardContent>
-        <div class="h-[350px]">
+        <div class="min-h-[350px]">
           <Bar :data="chartData" :options="chartOptions" />
         </div>
       </CardContent>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { generateChartColors } from "@/helpers/colors";
 import { Pie } from "vue-chartjs";
 import {
   Chart as ChartJS,
@@ -10,6 +11,7 @@ import {
   Legend,
 } from "chart.js";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import { formatCurrency } from "@/helpers/money";
 
 ChartJS.register(
   CategoryScale,
@@ -20,12 +22,40 @@ ChartJS.register(
   Legend
 );
 
+const categories = [
+  {
+    name: "Habitação",
+    value: 40,
+  },
+  {
+    name: "Alimentação",
+    value: 20,
+  },
+  {
+    name: "Transporte",
+    value: 80,
+  },
+  {
+    name: "Educação",
+    value: 10,
+  },
+  {
+    name: "Outros",
+    value: 55,
+  },
+];
+
+// Gerar 5 cores aleatórias para um gráfico
+const chartColors = generateChartColors(categories.length);
+
 const chartData = {
-  labels: ["VueJs", "EmberJs", "ReactJs", "AngularJs"],
+  labels: categories.map((category) => category.name),
   datasets: [
     {
-      backgroundColor: ["#41B883", "#E46651", "#00D8FF", "#DD1B16"],
-      data: [40, 20, 80, 10],
+      backgroundColor: categories.map(
+        (_, i) => chartColors[i % chartColors.length]
+      ),
+      data: categories.map((category) => category.value),
     },
   ],
 };
@@ -48,7 +78,7 @@ const chartOptions = {
         <CardTitle>Visão Despesas por Categorias</CardTitle>
       </CardHeader>
       <CardContent>
-        <div class="h-[350px]">
+        <div class="min-h-[350px]">
           <Pie :data="chartData" :options="chartOptions" />
         </div>
       </CardContent>
