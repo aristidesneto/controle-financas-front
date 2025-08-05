@@ -1,8 +1,8 @@
-<script setup>
+<script setup lang="ts">
 import DashboardChartCategory from "@/components/dashboard/DashboardChartCategory.vue";
 import DashboardBarChart from "../components/dashboard/DashboardBarChart.vue";
 import DashboardTransactions from "../components/dashboard/DashboardTransactions.vue";
-import CardComponent from "@/components/cards/CardComponent.vue";
+import CardComponent from "../components/cards/CardComponent.vue";
 import { calculateBalance, formatCurrency } from "@/helpers/money";
 
 const apiResponse = {

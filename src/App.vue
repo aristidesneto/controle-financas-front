@@ -1,15 +1,7 @@
 <script setup lang="ts">
-import AppSidebar from "./components/AppSidebar.vue";
-import { SidebarProvider, SidebarTrigger } from "./components/ui/sidebar";
-// import { RouterView } from "vue-router";
+import { RouterView } from "vue-router";
 </script>
 
 <template>
-  <SidebarProvider>
-    <AppSidebar />
-    <main class="flex flex-1 flex-col w-full">
-      <SidebarTrigger />
-      <RouterView />
-    </main>
-  </SidebarProvider>
+  <RouterView />
 </template>
