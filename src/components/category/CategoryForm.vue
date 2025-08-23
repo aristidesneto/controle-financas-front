@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import type { Category, CategoryFormData } from "@/types/category";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,8 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useForm } from "vee-validate";
-import * as z from "zod";
-import { toTypedSchema } from "@vee-validate/zod";
+import * as yup from "yup";
 
 const props = defineProps<{
   isOpen: boolean;
@@ -31,29 +30,47 @@ const emit = defineEmits<{
   save: [data: CategoryFormData];
 }>();
 
-const formSchema = toTypedSchema(
-  z.object({
-    name: z.string().min(1, "Nome é obrigatório"),
-    color: z.string().min(1, "Cor é obrigatória"),
-    type: z.enum(["income", "expense"], {
-      required_error: "Tipo é obrigatório",
-    }),
-  })
-);
-
-const form = useForm({
-  validationSchema: formSchema,
-  initialValues: {
-    name: props.category?.name ?? "",
-    color: props.category?.color ?? "#000000",
-    type: props.category?.type ?? "expense",
-  },
+const { handleSubmit, errors, defineField, setFieldValue } = useForm({
+  validationSchema: yup.object({
+    name: yup.string().required("Nome é obrigatório"),
+    color: yup.string().required("Cor é obrigatória"),
+    type: yup
+      .string()
+      .oneOf(["income", "expense"], "Tipo inválido")
+      .required("Tipo é obrigatório"),
+  }),
 });
 
-const onSubmit = form.handleSubmit((values) => {
-  emit("save", values);
+const [name, nameAttrs] = defineField("name");
+const [color, colorAttrs] = defineField("color");
+const [type, typeAttrs] = defineField("type");
+
+// Watch para atualizar os campos quando a categoria mudar
+watch(
+  () => props.category,
+  async (newCategory) => {
+    if (newCategory) {
+      await setFieldValue("name", newCategory.name);
+      await setFieldValue("color", newCategory.color);
+      await setFieldValue("type", newCategory.type);
+    } else {
+      await setFieldValue("name", "");
+      await setFieldValue("color", "#000000");
+      await setFieldValue("type", "expense");
+    }
+  },
+  { immediate: true }
+);
+
+const onSubmit = handleSubmit((values) => {
+  const formData: CategoryFormData = {
+    user_id: "688aa3140bd767731a705ce4",
+    name: values.name,
+    color: values.color,
+    type: values.type as "income" | "expense",
+  };
+  emit("save", formData);
   emit("close");
-  form.resetForm();
 });
 
 const title = computed(() =>
@@ -71,21 +88,18 @@ const title = computed(() =>
         <div class="grid gap-2">
           <Input
             id="name"
-            v-model="form.name"
+            v-bind="nameAttrs"
+            v-model="name"
             placeholder="Nome da categoria"
-            :error="form.errors.name"
           />
+          <div>{{ errors.name }}</div>
         </div>
         <div class="grid gap-2">
-          <Input
-            id="color"
-            v-model="form.color"
-            type="color"
-            :error="form.errors.color"
-          />
+          <Input id="color" v-bind="colorAttrs" v-model="color" type="color" />
+          <div>{{ errors.color }}</div>
         </div>
         <div class="grid gap-2">
-          <Select v-model="form.type" :error="form.errors.type">
+          <Select id="type" v-model="type" v-bind="typeAttrs">
             <SelectTrigger>
               <SelectValue placeholder="Selecione o tipo" />
             </SelectTrigger>
@@ -94,6 +108,7 @@ const title = computed(() =>
               <SelectItem value="expense">Despesa</SelectItem>
             </SelectContent>
           </Select>
+          <div>{{ errors.type }}</div>
         </div>
         <DialogFooter>
           <Button type="button" variant="secondary" @click="emit('close')">

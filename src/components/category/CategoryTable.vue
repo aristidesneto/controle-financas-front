@@ -26,7 +26,7 @@ const typeLabel = {
 </script>
 
 <template>
-  <div class="rounded-md border">
+  <div>
     <Table>
       <TableHeader>
         <TableRow>
@@ -37,7 +37,7 @@ const typeLabel = {
         </TableRow>
       </TableHeader>
       <TableBody>
-        <TableRow v-for="category in categories" :key="category.id">
+        <TableRow v-for="category in props.categories" :key="category.id">
           <TableCell>{{ category.name }}</TableCell>
           <TableCell>
             <div class="flex items-center gap-2">

@@ -5,8 +5,9 @@ import TransactionForm from "@/components/transaction/TransactionForm.vue";
 import TransactionTable from "@/components/transaction/TransactionTable.vue";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { formatCurrency } from "@/helpers/money";
+import CardComponent from "@/components/cards/CardComponent.vue";
+import CardResume from "@/components/cards/CardResume.vue";
 
 // Em um caso real, isso viria de uma API
 const transactions = ref<Transaction[]>([
@@ -100,68 +101,57 @@ const balance = computed(() => totalIncome.value - totalExpense.value);
 </script>
 
 <template>
-  <div class="flex-1 space-y-4 p-8 pt-6">
+  <div class="space-y-4">
     <div class="flex items-center justify-between space-y-2">
       <h2 class="text-3xl font-bold tracking-tight">Lançamentos</h2>
       <Button @click="handleNewTransaction">Novo Lançamento</Button>
     </div>
 
-    <div class="grid gap-4">
-      <Alert>
-        <AlertTitle>Resumo</AlertTitle>
-        <AlertDescription class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div>
-            <div class="text-sm font-medium">Receitas</div>
-            <div class="text-2xl font-bold text-green-600">
-              {{ formatCurrency(totalIncome) }}
-            </div>
-          </div>
-          <div>
-            <div class="text-sm font-medium">Despesas</div>
-            <div class="text-2xl font-bold text-red-600">
-              {{ formatCurrency(totalExpense) }}
-            </div>
-          </div>
-          <div>
-            <div class="text-sm font-medium">Saldo</div>
-            <div
-              class="text-2xl font-bold"
-              :class="balance >= 0 ? 'text-green-600' : 'text-red-600'"
-            >
-              {{ formatCurrency(balance) }}
-            </div>
-          </div>
-        </AlertDescription>
-      </Alert>
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+      <CardComponent class="col-span-3">
+        <template #content>
+          <Tabs v-model="currentFilter" class="space-y-4">
+            <TabsList>
+              <TabsTrigger value="all">Todos</TabsTrigger>
+              <TabsTrigger value="income">Receitas</TabsTrigger>
+              <TabsTrigger value="expense">Despesas</TabsTrigger>
+            </TabsList>
+            <TabsContent value="all">
+              <TransactionTable
+                :transactions="filteredTransactions"
+                @edit="handleEditTransaction"
+                @delete="handleDeleteTransaction"
+              />
+            </TabsContent>
+            <TabsContent value="income" class="space-y-4">
+              <TransactionTable
+                :transactions="filteredTransactions"
+                @edit="handleEditTransaction"
+                @delete="handleDeleteTransaction"
+              />
+            </TabsContent>
+            <TabsContent value="expense" class="space-y-4">
+              <TransactionTable
+                :transactions="filteredTransactions"
+                @edit="handleEditTransaction"
+                @delete="handleDeleteTransaction"
+              />
+            </TabsContent>
+          </Tabs>
+        </template>
+      </CardComponent>
 
-      <Tabs v-model="currentFilter" class="space-y-4">
-        <TabsList>
-          <TabsTrigger value="all">Todos</TabsTrigger>
-          <TabsTrigger value="income">Receitas</TabsTrigger>
-          <TabsTrigger value="expense">Despesas</TabsTrigger>
-        </TabsList>
-        <TabsContent value="all" class="space-y-4">
-          <TransactionTable
-            :transactions="filteredTransactions"
-            @edit="handleEditTransaction"
-            @delete="handleDeleteTransaction"
-          />
-        </TabsContent>
-        <TabsContent value="income" class="space-y-4">
-          <TransactionTable
-            :transactions="filteredTransactions"
-            @edit="handleEditTransaction"
-            @delete="handleDeleteTransaction"
-          />
-        </TabsContent>
-        <TabsContent value="expense" class="space-y-4">
-          <TransactionTable
-            :transactions="filteredTransactions"
-            @edit="handleEditTransaction"
-            @delete="handleDeleteTransaction"
-          />
-        </TabsContent>
-      </Tabs>
+      <div class="col-span-1 space-y-4">
+        <CardResume
+          title="Total Receita"
+          :content="formatCurrency(totalIncome)"
+        />
+        <CardResume
+          title="Total Despesas"
+          :content="formatCurrency(totalExpense)"
+        />
+        <CardResume title="Saldo" :content="formatCurrency(balance)" />
+      </div>
     </div>
 
     <TransactionForm

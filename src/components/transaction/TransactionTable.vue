@@ -30,7 +30,7 @@ const sortedTransactions = computed(() => {
 </script>
 
 <template>
-  <div class="border">
+  <div>
     <Table>
       <TableHeader>
         <TableRow>
