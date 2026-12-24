@@ -46,7 +46,8 @@ export const calculateSavingsRate = (
  * @returns string - Data formatada (DD/MM/YYYY)
  */
 export const formatDate = (dateString: string): string => {
-  return new Date(dateString).toLocaleDateString("pt-BR");
+  const [year, month, day] = dateString.slice(0, 10).split("-");
+  return `${day}/${month}/${year}`;
 };
 
 /**

@@ -70,22 +70,18 @@ const confirmDelete = async () => {
   }
 };
 const handleSaveCategory = async (data: CategoryFormData) => {
-  if (selectedCategory.value) {
-    await CategoryService.update(selectedCategory.value.id, {
-      user_id: data.user_id,
-      name: data.name,
-      color: data.color,
-      type: data.type,
-    });
+  try {
+    error.value = null;
+    if (selectedCategory.value) {
+      await CategoryService.update(selectedCategory.value.id, data);
+    } else {
+      await CategoryService.create(data);
+    }
+    showForm.value = false;
     await getCategories();
-  } else {
-    await CategoryService.create({
-      user_id: data.user_id,
-      name: data.name,
-      color: data.color,
-      type: data.type,
-    });
-    await getCategories();
+  } catch (err) {
+    error.value = "Erro ao salvar categoria";
+    console.error("Erro ao salvar categoria:", err);
   }
 };
 </script>

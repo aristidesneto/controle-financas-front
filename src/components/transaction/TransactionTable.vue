@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { Transaction } from "@/types/transaction";
+import type { Category } from "@/types/category";
 import { formatCurrency } from "@/helpers/money";
 import { formatDate } from "@/helpers/money";
 import {
@@ -15,7 +16,11 @@ import { Button } from "../ui/button";
 
 const props = defineProps<{
   transactions: Transaction[];
+  categories: Category[];
 }>();
+
+const categoryName = (id: string) =>
+  props.categories.find((c) => c.id === id)?.name ?? "—";
 
 const emit = defineEmits<{
   (e: "edit", transaction: Transaction): void;
@@ -23,9 +28,9 @@ const emit = defineEmits<{
 }>();
 
 const sortedTransactions = computed(() => {
-  return [...props.transactions].sort((a, b) => {
-    return new Date(b.date).getTime() - new Date(a.date).getTime();
-  });
+  return [...props.transactions].sort((a, b) =>
+    b.transaction_date.localeCompare(a.transaction_date)
+  );
 });
 </script>
 
@@ -46,9 +51,17 @@ const sortedTransactions = computed(() => {
           v-for="transaction in sortedTransactions"
           :key="transaction.id"
         >
-          <TableCell>{{ formatDate(transaction.date) }}</TableCell>
-          <TableCell>{{ transaction.description }}</TableCell>
-          <TableCell>{{ transaction.category }}</TableCell>
+          <TableCell>{{ formatDate(transaction.transaction_date) }}</TableCell>
+          <TableCell>
+            {{ transaction.description }}
+            <span
+              v-if="(transaction.installment_count ?? 0) > 1"
+              class="ml-1 text-xs text-muted-foreground"
+            >
+              {{ transaction.installment_count }}x
+            </span>
+          </TableCell>
+          <TableCell>{{ categoryName(transaction.category_id) }}</TableCell>
           <TableCell
             class="text-right"
             :class="

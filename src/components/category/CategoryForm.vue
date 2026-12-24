@@ -30,7 +30,7 @@ const emit = defineEmits<{
   save: [data: CategoryFormData];
 }>();
 
-const { handleSubmit, errors, defineField, setFieldValue } = useForm({
+const { handleSubmit, errors, defineField, resetForm } = useForm({
   validationSchema: yup.object({
     name: yup.string().required("Nome é obrigatório"),
     color: yup.string().required("Cor é obrigatória"),
@@ -45,19 +45,17 @@ const [name, nameAttrs] = defineField("name");
 const [color, colorAttrs] = defineField("color");
 const [type, typeAttrs] = defineField("type");
 
-// Watch para atualizar os campos quando a categoria mudar
+// Repopula o formulário a cada abertura: o componente segue montado entre
+// aberturas, então sem isso os valores do último envio permanecem.
 watch(
-  () => props.category,
-  async (newCategory) => {
-    if (newCategory) {
-      await setFieldValue("name", newCategory.name);
-      await setFieldValue("color", newCategory.color);
-      await setFieldValue("type", newCategory.type);
-    } else {
-      await setFieldValue("name", "");
-      await setFieldValue("color", "#000000");
-      await setFieldValue("type", "expense");
-    }
+  [() => props.isOpen, () => props.category],
+  ([isOpen, category]) => {
+    if (!isOpen) return;
+    resetForm({
+      values: category
+        ? { name: category.name, color: category.color, type: category.type }
+        : { name: "", color: "#000000", type: "expense" },
+    });
   },
   { immediate: true }
 );
@@ -70,7 +68,6 @@ const onSubmit = handleSubmit((values) => {
     type: values.type as "income" | "expense",
   };
   emit("save", formData);
-  emit("close");
 });
 
 const title = computed(() =>

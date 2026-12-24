@@ -1,26 +1,9 @@
 import type { Category } from "@/types/category";
-import type { ApiResponse, PaginatedResponse } from "@/types/api";
+import type { ApiResponse } from "@/types/api";
 import api from "@/lib/axios";
 
 export class CategoryService {
   private static endpoint = "/category";
-
-  /**
-   * Busca todas as categorias com paginação
-   * @param params
-   * @returns
-   */
-  static async getAll(params?: {
-    page?: number;
-    pageSize?: number;
-    search?: string;
-    type?: "income" | "expense";
-  }): Promise<PaginatedResponse<Category>> {
-    const { data } = await api.get<PaginatedResponse<Category>>(this.endpoint, {
-      params,
-    });
-    return data;
-  }
 
   /**
    * Busca todas as categorias sem paginação
@@ -29,16 +12,6 @@ export class CategoryService {
   static async getAllWithoutPagination(): Promise<Category[]> {
     const { data } = await api.get<ApiResponse<Category[]>>(
       `${this.endpoint}/all`
-    );
-    return data.data;
-  }
-
-  /**
-   * Busca uma categoria pelo ID
-   */
-  static async getById(id: string): Promise<Category> {
-    const { data } = await api.get<ApiResponse<Category>>(
-      `${this.endpoint}/${id}`
     );
     return data.data;
   }

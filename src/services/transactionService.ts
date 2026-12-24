@@ -1,0 +1,59 @@
+import axios from "axios";
+import type { ApiResponse } from "@/types/api";
+import type { Transaction, TransactionFormData } from "@/types/transaction";
+import api from "@/lib/axios";
+
+export interface TransactionFieldError {
+  field: string;
+  message: string;
+}
+
+/** Datas viajam como RFC3339 em meio-dia UTC, para não mudar de dia entre fusos. */
+const toApiDate = (date: string) => `${date}T12:00:00Z`;
+
+const toPayload = (data: TransactionFormData) => ({
+  ...data,
+  transaction_date: toApiDate(data.transaction_date),
+  due_date: toApiDate(data.due_date),
+});
+
+/** Extrai os erros por campo de uma resposta 422 do backend. */
+export function getTransactionFieldErrors(
+  err: unknown
+): Record<string, string> | null {
+  if (!axios.isAxiosError(err) || err.response?.status !== 422) return null;
+  const fields: TransactionFieldError[] = err.response.data?.fields ?? [];
+  return Object.fromEntries(fields.map((f) => [f.field, f.message]));
+}
+
+export class TransactionService {
+  private static endpoint = "/transaction";
+
+  static async getAll(): Promise<Transaction[]> {
+    const { data } = await api.get<ApiResponse<Transaction[]>>(this.endpoint);
+    return data.data;
+  }
+
+  static async create(input: TransactionFormData): Promise<Transaction> {
+    const { data } = await api.post<ApiResponse<Transaction>>(
+      this.endpoint,
+      toPayload(input)
+    );
+    return data.data;
+  }
+
+  static async update(
+    id: string,
+    input: TransactionFormData
+  ): Promise<Transaction> {
+    const { data } = await api.put<ApiResponse<Transaction>>(
+      `${this.endpoint}/${id}`,
+      toPayload(input)
+    );
+    return data.data;
+  }
+
+  static async delete(id: string): Promise<void> {
+    await api.delete(`${this.endpoint}/${id}`);
+  }
+}
