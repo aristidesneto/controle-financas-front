@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
+import { getToken } from "@/lib/session";
 
 const router = createRouter({
   history: createWebHistory(),
@@ -6,6 +7,7 @@ const router = createRouter({
     {
       path: "/",
       component: () => import("../layouts/DashboardLayout.vue"),
+      meta: { requiresAuth: true },
       children: [
         {
           path: "",
@@ -36,6 +38,12 @@ const router = createRouter({
       ],
     },
   ],
+});
+
+router.beforeEach((to) => {
+  const isAuthenticated = Boolean(getToken());
+  if (to.meta.requiresAuth && !isAuthenticated) return { name: "login" };
+  if (to.name === "login" && isAuthenticated) return { name: "dashboard" };
 });
 
 export default router;

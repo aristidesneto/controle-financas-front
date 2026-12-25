@@ -62,7 +62,6 @@ watch(
 
 const onSubmit = handleSubmit((values) => {
   const formData: CategoryFormData = {
-    user_id: "688aa3140bd767731a705ce4",
     name: values.name,
     color: values.color,
     type: values.type as "income" | "expense",

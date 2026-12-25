@@ -24,6 +24,10 @@ const props = withDefaults(defineProps<SidebarProps>(), {
   collapsible: "icon",
 });
 
+const emit = defineEmits<{
+  logout: [];
+}>();
+
 // This is sample data.
 const data = {
   user: {
@@ -77,7 +81,7 @@ const data = {
       <NavProjects :projects="data.projects" />
     </SidebarContent>
     <SidebarFooter>
-      <NavUser :user="data.user" />
+      <NavUser :user="data.user" @logout="emit('logout')" />
     </SidebarFooter>
     <SidebarRail />
   </Sidebar>

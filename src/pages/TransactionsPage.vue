@@ -1,16 +1,31 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import type { Category } from "@/types/category";
 import type { Transaction, TransactionFormData } from "@/types/transaction";
+import type { CreditCard } from "@/types/creditCard";
 import TransactionForm from "@/components/transaction/TransactionForm.vue";
 import TransactionTable from "@/components/transaction/TransactionTable.vue";
+import TransactionDetailsDialog from "@/components/transaction/TransactionDetailsDialog.vue";
 import CategoryDeleteDialog from "@/components/category/CategoryDeleteDialog.vue";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCurrency } from "@/helpers/money";
+import {
+  formatYearMonth,
+  shiftYearMonth,
+  toMonthKey,
+  yearMonthOf,
+  type YearMonth,
+} from "@/helpers/month";
+import {
+  expandOccurrences,
+  occurrencesInMonth,
+} from "@/helpers/transactionOccurrences";
+import { ChevronLeft, ChevronRight } from "lucide-vue-next";
 import CardComponent from "@/components/cards/CardComponent.vue";
 import CardResume from "@/components/cards/CardResume.vue";
 import { CategoryService } from "@/services/categoryService";
+import { CreditCardService } from "@/services/creditCardService";
 import {
   TransactionService,
   getTransactionFieldErrors,
@@ -18,8 +33,17 @@ import {
 
 const transactions = ref<Transaction[]>([]);
 const categories = ref<Category[]>([]);
+const creditCards = ref<CreditCard[]>([]);
 const isLoading = ref(false);
-const error = ref<string | null>(null);
+const transactionsError = ref<string | null>(null);
+const categoriesError = ref<string | null>(null);
+const creditCardsError = ref<string | null>(null);
+const error = computed(
+  () =>
+    transactionsError.value ??
+    categoriesError.value ??
+    creditCardsError.value
+);
 
 const showForm = ref(false);
 const selectedTransaction = ref<Transaction | undefined>();
@@ -32,42 +56,100 @@ const isDeleting = ref(false);
 
 const currentFilter = ref<"all" | "income" | "expense">("all");
 
-const filteredTransactions = computed(() => {
-  if (currentFilter.value === "all") return transactions.value;
-  return transactions.value.filter((t) => t.type === currentFilter.value);
+const period = ref<YearMonth>(yearMonthOf(new Date()));
+const periodLabel = computed(() => formatYearMonth(period.value));
+
+const occurrences = computed(() => expandOccurrences(transactions.value));
+
+const monthOccurrences = computed(() =>
+  occurrencesInMonth(occurrences.value, period.value)
+);
+
+const filteredOccurrences = computed(() => {
+  if (currentFilter.value === "all") return monthOccurrences.value;
+  return monthOccurrences.value.filter(
+    (o) => o.transaction.type === currentFilter.value
+  );
 });
 
 const totalIncome = computed(() =>
-  transactions.value
-    .filter((t) => t.type === "income")
-    .reduce((sum, t) => sum + t.amount, 0)
+  monthOccurrences.value
+    .filter((o) => o.transaction.type === "income")
+    .reduce((sum, o) => sum + o.amount, 0)
 );
 
 const totalExpense = computed(() =>
-  transactions.value
-    .filter((t) => t.type === "expense")
-    .reduce((sum, t) => sum + t.amount, 0)
+  monthOccurrences.value
+    .filter((o) => o.transaction.type === "expense")
+    .reduce((sum, o) => sum + o.amount, 0)
 );
 
 const balance = computed(() => totalIncome.value - totalExpense.value);
 
-async function loadData() {
+const showDetails = ref(false);
+const detailsTransaction = ref<Transaction | null>(null);
+
+const goToPreviousMonth = () => {
+  period.value = shiftYearMonth(period.value, -1);
+};
+
+const goToNextMonth = () => {
+  period.value = shiftYearMonth(period.value, 1);
+};
+
+const handleViewDetails = (transaction: Transaction) => {
+  detailsTransaction.value = transaction;
+  showDetails.value = true;
+};
+
+async function loadCategories() {
   try {
-    isLoading.value = true;
-    error.value = null;
-    [transactions.value, categories.value] = await Promise.all([
-      TransactionService.getAll(),
-      CategoryService.getAllWithoutPagination(),
-    ]);
+    categoriesError.value = null;
+    categories.value = await CategoryService.getAllWithoutPagination();
   } catch (err) {
-    error.value = "Erro ao carregar lançamentos";
-    console.error("Erro ao buscar lançamentos:", err);
-  } finally {
-    isLoading.value = false;
+    categoriesError.value = "Erro ao carregar categorias";
+    console.error("Erro ao buscar categorias:", err);
   }
 }
 
+async function loadCreditCards() {
+  try {
+    creditCardsError.value = null;
+    creditCards.value = await CreditCardService.list();
+  } catch (err) {
+    creditCardsError.value = "Erro ao carregar cartões";
+    console.error("Erro ao buscar cartões:", err);
+  }
+}
+
+// Requisições antigas (navegação rápida entre meses) não sobrescrevem a resposta atual.
+let transactionsRequest = 0;
+
+async function loadTransactions() {
+  const request = ++transactionsRequest;
+  isLoading.value = true;
+  try {
+    const data = await TransactionService.list({
+      month: toMonthKey(period.value),
+      type: "all",
+    });
+    if (request !== transactionsRequest) return;
+    transactions.value = data;
+    transactionsError.value = null;
+  } catch (err) {
+    if (request !== transactionsRequest) return;
+    transactionsError.value = "Erro ao carregar lançamentos";
+    console.error("Erro ao buscar lançamentos:", err);
+  } finally {
+    if (request === transactionsRequest) isLoading.value = false;
+  }
+}
+
+const loadData = () =>
+  Promise.all([loadCategories(), loadCreditCards(), loadTransactions()]);
+
 onMounted(loadData);
+watch(period, () => loadTransactions());
 
 const handleNewTransaction = () => {
   selectedTransaction.value = undefined;
@@ -91,13 +173,13 @@ const handleSaveTransaction = async (data: TransactionFormData) => {
       await TransactionService.create(data);
     }
     showForm.value = false;
-    await loadData();
+    await loadTransactions();
   } catch (err) {
     const fieldErrors = getTransactionFieldErrors(err);
     if (fieldErrors) {
       formErrors.value = fieldErrors;
     } else {
-      error.value = "Erro ao salvar lançamento";
+      transactionsError.value = "Erro ao salvar lançamento";
       showForm.value = false;
       console.error("Erro ao salvar lançamento:", err);
     }
@@ -116,12 +198,12 @@ const confirmDelete = async () => {
 
   try {
     isDeleting.value = true;
-    error.value = null;
+    transactionsError.value = null;
     await TransactionService.delete(transactionToDelete.value.id);
     showConfirmDelete.value = false;
-    await loadData();
+    await loadTransactions();
   } catch (err) {
-    error.value = "Erro ao excluir lançamento";
+    transactionsError.value = "Erro ao excluir lançamento";
     console.error("Erro ao excluir lançamento:", err);
   } finally {
     isDeleting.value = false;
@@ -140,6 +222,28 @@ const confirmDelete = async () => {
     <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
       <CardComponent class="col-span-3">
         <template #content>
+          <div class="mb-4 flex items-center justify-between gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              class="h-8 w-8 p-0"
+              @click="goToPreviousMonth"
+            >
+              <span class="sr-only">Mês anterior</span>
+              <ChevronLeft class="h-4 w-4" />
+            </Button>
+            <h3 class="text-lg font-medium">{{ periodLabel }}</h3>
+            <Button
+              variant="outline"
+              size="sm"
+              class="h-8 w-8 p-0"
+              @click="goToNextMonth"
+            >
+              <span class="sr-only">Próximo mês</span>
+              <ChevronRight class="h-4 w-4" />
+            </Button>
+          </div>
+
           <div v-if="isLoading" class="flex justify-center p-4">
             <div
               class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"
@@ -160,8 +264,9 @@ const confirmDelete = async () => {
               <TabsTrigger value="expense">Despesas</TabsTrigger>
             </TabsList>
             <TransactionTable
-              :transactions="filteredTransactions"
+              :occurrences="filteredOccurrences"
               :categories="categories"
+              @details="handleViewDetails"
               @edit="handleEditTransaction"
               @delete="handleDeleteTransaction"
             />
@@ -186,10 +291,18 @@ const confirmDelete = async () => {
       :is-open="showForm"
       :transaction="selectedTransaction"
       :categories="categories"
+      :credit-cards="creditCards"
       :server-errors="formErrors"
       :is-saving="isSaving"
       @close="showForm = false"
       @save="handleSaveTransaction"
+    />
+
+    <TransactionDetailsDialog
+      :is-open="showDetails"
+      :transaction="detailsTransaction"
+      :categories="categories"
+      @close="showDetails = false"
     />
 
     <CategoryDeleteDialog

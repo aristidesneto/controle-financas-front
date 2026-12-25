@@ -29,12 +29,16 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 
-const props = defineProps<{
+defineProps<{
   user: {
     name: string
     email: string
     avatar: string
   }
+}>()
+
+const emit = defineEmits<{
+  logout: [];
 }>()
 
 const { isMobile } = useSidebar()
@@ -105,7 +109,7 @@ const { isMobile } = useSidebar()
             </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem>
+          <DropdownMenuItem @click="emit('logout')">
             <LogOut />
             Log out
           </DropdownMenuItem>

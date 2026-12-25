@@ -1,4 +1,6 @@
+export * from "./authService";
 export * from "./categoryService";
+export * from "./creditCardService";
 export * from "./transactionService";
 
 // Aqui serão exportados outros serviços no futuro

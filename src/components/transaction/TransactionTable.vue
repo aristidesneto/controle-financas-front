@@ -2,6 +2,12 @@
 import { computed } from "vue";
 import type { Transaction } from "@/types/transaction";
 import type { Category } from "@/types/category";
+import {
+  occurrenceStatus,
+  toIsoDate,
+  type OccurrenceStatus,
+  type TransactionOccurrence,
+} from "@/helpers/transactionOccurrences";
 import { formatCurrency } from "@/helpers/money";
 import { formatDate } from "@/helpers/money";
 import {
@@ -15,7 +21,7 @@ import {
 import { Button } from "../ui/button";
 
 const props = defineProps<{
-  transactions: Transaction[];
+  occurrences: TransactionOccurrence[];
   categories: Category[];
 }>();
 
@@ -23,15 +29,28 @@ const categoryName = (id: string) =>
   props.categories.find((c) => c.id === id)?.name ?? "—";
 
 const emit = defineEmits<{
+  (e: "details", transaction: Transaction): void;
   (e: "edit", transaction: Transaction): void;
   (e: "delete", transaction: Transaction): void;
 }>();
 
-const sortedTransactions = computed(() => {
-  return [...props.transactions].sort((a, b) =>
-    b.transaction_date.localeCompare(a.transaction_date)
-  );
-});
+const today = toIsoDate(new Date());
+
+const statusLabels: Record<OccurrenceStatus, string> = {
+  pago: "Pago",
+  vencido: "Vencido",
+  aberto: "Aberto",
+};
+
+const statusClasses: Record<OccurrenceStatus, string> = {
+  pago: "text-green-600",
+  vencido: "text-red-600",
+  aberto: "text-muted-foreground",
+};
+
+const sortedOccurrences = computed(() =>
+  [...props.occurrences].sort((a, b) => b.dueDate.localeCompare(a.dueDate))
+);
 </script>
 
 <template>
@@ -39,43 +58,68 @@ const sortedTransactions = computed(() => {
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Data</TableHead>
+          <TableHead>Vencimento</TableHead>
           <TableHead>Descrição</TableHead>
           <TableHead>Categoria</TableHead>
           <TableHead class="text-right">Valor</TableHead>
+          <TableHead>Status</TableHead>
           <TableHead class="text-right">Ações</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
+        <TableRow v-if="sortedOccurrences.length === 0">
+          <TableCell colspan="6" class="text-center text-muted-foreground">
+            Nenhum lançamento neste mês.
+          </TableCell>
+        </TableRow>
         <TableRow
-          v-for="transaction in sortedTransactions"
-          :key="transaction.id"
+          v-for="occurrence in sortedOccurrences"
+          :key="occurrence.key"
         >
-          <TableCell>{{ formatDate(transaction.transaction_date) }}</TableCell>
+          <TableCell>{{ formatDate(occurrence.dueDate) }}</TableCell>
           <TableCell>
-            {{ transaction.description }}
+            {{ occurrence.transaction.description }}
             <span
-              v-if="(transaction.installment_count ?? 0) > 1"
+              v-if="occurrence.installment"
               class="ml-1 text-xs text-muted-foreground"
             >
-              {{ transaction.installment_count }}x
+              {{ occurrence.installment.number }}/{{
+                occurrence.transaction.installment_count
+              }}
             </span>
           </TableCell>
-          <TableCell>{{ categoryName(transaction.category_id) }}</TableCell>
+          <TableCell>{{
+            categoryName(occurrence.transaction.category_id)
+          }}</TableCell>
           <TableCell
             class="text-right"
             :class="
-              transaction.type === 'income' ? 'text-green-600' : 'text-red-600'
+              occurrence.transaction.type === 'income'
+                ? 'text-green-600'
+                : 'text-red-600'
             "
           >
-            {{ formatCurrency(transaction.amount) }}
+            {{ formatCurrency(occurrence.amount) }}
+          </TableCell>
+          <TableCell
+            :class="statusClasses[occurrenceStatus(occurrence, today)]"
+          >
+            {{ statusLabels[occurrenceStatus(occurrence, today)] }}
           </TableCell>
           <TableCell class="text-right">
+            <Button
+              variant="outline"
+              size="sm"
+              class="mr-1"
+              @click="emit('details', occurrence.transaction)"
+            >
+              Ver detalhes
+            </Button>
             <Button
               variant="ghost"
               size="sm"
               class="h-8 w-8 p-0"
-              @click="emit('edit', transaction)"
+              @click="emit('edit', occurrence.transaction)"
             >
               <span class="sr-only">Editar</span>
               <svg
@@ -96,7 +140,7 @@ const sortedTransactions = computed(() => {
               variant="ghost"
               size="sm"
               class="h-8 w-8 p-0"
-              @click="emit('delete', transaction)"
+              @click="emit('delete', occurrence.transaction)"
             >
               <span class="sr-only">Deletar</span>
               <svg

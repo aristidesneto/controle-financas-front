@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import type { Category } from "@/types/category";
+import type { CreditCard } from "@/types/creditCard";
 import type {
   PaymentMethod,
   Transaction,
@@ -30,6 +31,7 @@ const props = defineProps<{
   isOpen: boolean;
   transaction?: Transaction;
   categories: Category[];
+  creditCards: CreditCard[];
   serverErrors: Record<string, string>;
   isSaving?: boolean;
 }>();
@@ -48,6 +50,9 @@ const amount = ref<number | undefined>(undefined);
 const description = ref("");
 const notes = ref("");
 const paymentMethod = ref<PaymentMethod>("pix");
+const creditCardId = ref("");
+const invoiceMonth = ref("");
+const creditCardMissing = ref(false);
 const transactionDate = ref(today());
 const dueDate = ref(today());
 const isInstallment = ref(false);
@@ -64,6 +69,8 @@ const availableCategories = computed(() =>
 
 const installmentsAllowed = computed(() => paymentMethod.value !== "cash");
 
+const isCreditCard = computed(() => paymentMethod.value === "credit_card");
+
 const errorFor = (field: string) => props.serverErrors[field];
 
 function resetForm() {
@@ -74,6 +81,9 @@ function resetForm() {
   description.value = t?.description ?? "";
   notes.value = t?.notes ?? "";
   paymentMethod.value = t?.payment_method ?? "pix";
+  creditCardId.value = t?.credit_card_id ?? "";
+  invoiceMonth.value = t?.invoice_month ?? "";
+  creditCardMissing.value = false;
   transactionDate.value = t?.transaction_date.slice(0, 10) ?? today();
   dueDate.value = t?.due_date.slice(0, 10) ?? transactionDate.value;
   isInstallment.value = (t?.installment_count ?? 0) > 1;
@@ -97,12 +107,18 @@ watch(type, () => {
 // Pagamento em dinheiro não aceita parcelas.
 watch(paymentMethod, (method) => {
   if (method === "cash") isInstallment.value = false;
+  // Cartão só existe com credit_card; o backend rejeita credit_card_id nas demais formas.
+  if (method !== "credit_card") {
+    creditCardId.value = "";
+    invoiceMonth.value = "";
+  }
 });
 
 const handleSubmit = () => {
-  const category = props.categories.find((c) => c.id === categoryId.value);
+  creditCardMissing.value = isCreditCard.value && !creditCardId.value;
+  if (creditCardMissing.value) return;
+
   emit("save", {
-    user_id: category?.user_id ?? props.transaction?.user_id ?? "",
     category_id: categoryId.value,
     type: type.value,
     amount: Number(amount.value ?? 0),
@@ -110,161 +126,274 @@ const handleSubmit = () => {
     notes: notes.value,
     payment_method: paymentMethod.value,
     transaction_date: transactionDate.value,
-    due_date: dueDate.value,
     installment_count:
       isInstallment.value && installmentsAllowed.value
         ? Number(installmentCount.value)
         : 0,
+    // Com cartão, o servidor calcula vencimento e fatura; as chaves são omitidas nas demais formas.
+    ...(isCreditCard.value
+      ? {
+          credit_card_id: creditCardId.value,
+          ...(invoiceMonth.value ? { invoice_month: invoiceMonth.value } : {}),
+        }
+      : { due_date: dueDate.value }),
   });
 };
 </script>
 
 <template>
   <Dialog :open="isOpen" @update:open="emit('close')">
-    <DialogContent class="sm:max-w-[480px]">
-      <DialogHeader>
+    <DialogContent
+      class="flex max-h-[92dvh] w-full max-w-none flex-col gap-0 overflow-hidden rounded-t-xl rounded-b-none p-0 top-auto bottom-0 left-0 translate-x-0 translate-y-0 sm:top-[50%] sm:bottom-auto sm:left-[50%] sm:max-h-[90dvh] sm:max-w-[480px] sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-lg"
+    >
+      <DialogHeader class="border-b px-6 py-4 pr-12">
         <DialogTitle>{{ transaction ? "Editar" : "Novo" }} Lançamento</DialogTitle>
       </DialogHeader>
 
-      <form class="grid gap-4 py-4" @submit.prevent="handleSubmit">
-        <div class="grid gap-2">
-          <Label for="type">Tipo</Label>
-          <Select v-model="type">
-            <SelectTrigger id="type">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="income">Receita</SelectItem>
-              <SelectItem value="expense">Despesa</SelectItem>
-            </SelectContent>
-          </Select>
-          <p v-if="errorFor('type')" class="text-sm text-red-500">
-            {{ errorFor("type") }}
-          </p>
-        </div>
-
-        <div class="grid gap-2">
-          <Label for="description">Descrição</Label>
-          <Input
-            id="description"
-            v-model="description"
-            placeholder="Digite a descrição"
-          />
-          <p v-if="errorFor('description')" class="text-sm text-red-500">
-            {{ errorFor("description") }}
-          </p>
-        </div>
-
-        <div class="grid gap-2">
-          <Label for="amount">Valor</Label>
-          <Input
-            id="amount"
-            v-model.number="amount"
-            type="number"
-            step="0.01"
-            min="0"
-            placeholder="0,00"
-          />
-          <p v-if="errorFor('amount')" class="text-sm text-red-500">
-            {{ errorFor("amount") }}
-          </p>
-        </div>
-
-        <div class="grid gap-2">
-          <Label for="category">Categoria</Label>
-          <Select v-model="categoryId">
-            <SelectTrigger id="category">
-              <SelectValue placeholder="Selecione a categoria" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem
-                v-for="category in availableCategories"
-                :key="category.id"
-                :value="category.id"
+      <form class="flex min-h-0 flex-1 flex-col" @submit.prevent="handleSubmit">
+        <div
+          class="grid min-h-0 flex-1 content-start gap-6 overflow-y-auto px-6 py-5"
+        >
+          <section class="grid gap-4">
+            <div
+              role="group"
+              aria-label="Tipo de lançamento"
+              class="grid grid-cols-2 gap-2"
+            >
+              <Button
+                type="button"
+                :variant="type === 'income' ? 'default' : 'outline'"
+                :aria-pressed="type === 'income'"
+                class="h-11"
+                @click="type = 'income'"
               >
-                {{ category.name }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-          <p v-if="errorFor('category_id')" class="text-sm text-red-500">
-            {{ errorFor("category_id") }}
-          </p>
-        </div>
-
-        <div class="grid gap-2">
-          <Label for="payment_method">Forma de pagamento</Label>
-          <Select v-model="paymentMethod">
-            <SelectTrigger id="payment_method">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem
-                v-for="[value, label] in paymentOptions"
-                :key="value"
-                :value="value"
+                Receita
+              </Button>
+              <Button
+                type="button"
+                :variant="type === 'expense' ? 'default' : 'outline'"
+                :aria-pressed="type === 'expense'"
+                class="h-11"
+                @click="type = 'expense'"
               >
-                {{ label }}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-          <p v-if="errorFor('payment_method')" class="text-sm text-red-500">
-            {{ errorFor("payment_method") }}
-          </p>
-        </div>
-
-        <div class="grid grid-cols-2 gap-4">
-          <div class="grid gap-2">
-            <Label for="transaction_date">Data</Label>
-            <Input id="transaction_date" v-model="transactionDate" type="date" />
-            <p v-if="errorFor('transaction_date')" class="text-sm text-red-500">
-              {{ errorFor("transaction_date") }}
+                Despesa
+              </Button>
+            </div>
+            <p v-if="errorFor('type')" class="text-sm text-red-500">
+              {{ errorFor("type") }}
             </p>
-          </div>
-          <div class="grid gap-2">
-            <Label for="due_date">Vencimento</Label>
-            <Input id="due_date" v-model="dueDate" type="date" />
-            <p v-if="errorFor('due_date')" class="text-sm text-red-500">
-              {{ errorFor("due_date") }}
-            </p>
-          </div>
-        </div>
 
-        <div class="grid gap-2">
-          <label class="flex items-center gap-2 text-sm font-medium">
-            <input
-              v-model="isInstallment"
-              type="checkbox"
-              :disabled="!installmentsAllowed"
-            />
-            Parcelado
-          </label>
-          <div v-if="isInstallment && installmentsAllowed" class="grid gap-2">
-            <Label for="installment_count">Número de parcelas</Label>
+            <div class="grid gap-2">
+              <Label for="amount">Valor</Label>
+              <div class="relative">
+                <span
+                  class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground"
+                >
+                  R$
+                </span>
+                <Input
+                  id="amount"
+                  v-model.number="amount"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="0,00"
+                  class="h-12 pl-10 text-xl font-semibold"
+                />
+              </div>
+              <p v-if="errorFor('amount')" class="text-sm text-red-500">
+                {{ errorFor("amount") }}
+              </p>
+            </div>
+
+            <div class="grid gap-2">
+              <Label for="description">Descrição</Label>
+              <Input
+                id="description"
+                v-model="description"
+                autocomplete="off"
+                placeholder="Ex.: Mercado, aluguel, salário"
+                class="h-11"
+              />
+              <p v-if="errorFor('description')" class="text-sm text-red-500">
+                {{ errorFor("description") }}
+              </p>
+            </div>
+          </section>
+
+          <section class="grid gap-4 sm:grid-cols-2">
+            <div class="grid gap-2">
+              <Label for="category">Categoria</Label>
+              <Select v-model="categoryId">
+                <SelectTrigger id="category" class="w-full">
+                  <SelectValue placeholder="Selecione a categoria" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem
+                    v-for="category in availableCategories"
+                    :key="category.id"
+                    :value="category.id"
+                  >
+                    {{ category.name }}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <p v-if="errorFor('category_id')" class="text-sm text-red-500">
+                {{ errorFor("category_id") }}
+              </p>
+            </div>
+
+            <div class="grid gap-2">
+              <Label for="payment_method">Forma de pagamento</Label>
+              <Select v-model="paymentMethod">
+                <SelectTrigger id="payment_method" class="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem
+                    v-for="[value, label] in paymentOptions"
+                    :key="value"
+                    :value="value"
+                  >
+                    {{ label }}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <p v-if="errorFor('payment_method')" class="text-sm text-red-500">
+                {{ errorFor("payment_method") }}
+              </p>
+            </div>
+          </section>
+
+          <section
+            v-if="isCreditCard"
+            class="grid gap-4 rounded-lg border bg-muted/40 p-4"
+          >
+            <div class="grid gap-2">
+              <Label for="credit_card">Cartão</Label>
+              <Select v-model="creditCardId">
+                <SelectTrigger id="credit_card" class="w-full">
+                  <SelectValue placeholder="Selecione o cartão" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem
+                    v-for="card in creditCards"
+                    :key="card.id"
+                    :value="card.id"
+                  >
+                    {{ card.name }}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <p
+                v-if="creditCardMissing || errorFor('credit_card_id')"
+                class="text-sm text-red-500"
+              >
+                {{ errorFor("credit_card_id") ?? "Selecione um cartão" }}
+              </p>
+            </div>
+
+            <div class="grid gap-2">
+              <Label for="invoice_month">Fatura (mês/ano)</Label>
+              <Input
+                id="invoice_month"
+                v-model="invoiceMonth"
+                type="month"
+                class="h-11"
+              />
+              <p v-if="errorFor('invoice_month')" class="text-sm text-red-500">
+                {{ errorFor("invoice_month") }}
+              </p>
+              <p class="text-sm text-muted-foreground">
+                Vazio: a fatura é a da data da compra. O vencimento é calculado
+                pelo cartão ao salvar.
+              </p>
+            </div>
+          </section>
+
+          <section class="grid gap-4 sm:grid-cols-2">
+            <div class="grid gap-2">
+              <Label for="transaction_date">Data</Label>
+              <Input
+                id="transaction_date"
+                v-model="transactionDate"
+                type="date"
+                class="h-11"
+              />
+              <p
+                v-if="errorFor('transaction_date')"
+                class="text-sm text-red-500"
+              >
+                {{ errorFor("transaction_date") }}
+              </p>
+            </div>
+
+            <div v-if="!isCreditCard" class="grid gap-2">
+              <Label for="due_date">Vencimento</Label>
+              <Input id="due_date" v-model="dueDate" type="date" class="h-11" />
+              <p v-if="errorFor('due_date')" class="text-sm text-red-500">
+                {{ errorFor("due_date") }}
+              </p>
+            </div>
+          </section>
+
+          <section class="grid gap-3">
+            <label
+              for="installment"
+              class="flex min-h-11 items-center gap-3 text-sm font-medium"
+            >
+              <input
+                id="installment"
+                v-model="isInstallment"
+                type="checkbox"
+                class="size-5"
+                :disabled="!installmentsAllowed"
+              />
+              Parcelado
+            </label>
+            <div
+              v-if="isInstallment && installmentsAllowed"
+              class="grid gap-2 sm:max-w-[50%]"
+            >
+              <Label for="installment_count">Número de parcelas</Label>
+              <Input
+                id="installment_count"
+                v-model.number="installmentCount"
+                type="number"
+                inputmode="numeric"
+                min="2"
+                :max="MAX_INSTALLMENTS"
+                class="h-11"
+              />
+            </div>
+            <p v-if="errorFor('installment_count')" class="text-sm text-red-500">
+              {{ errorFor("installment_count") }}
+            </p>
+          </section>
+
+          <div class="grid gap-2">
+            <Label for="notes">Observações</Label>
             <Input
-              id="installment_count"
-              v-model.number="installmentCount"
-              type="number"
-              min="2"
-              :max="MAX_INSTALLMENTS"
+              id="notes"
+              v-model="notes"
+              autocomplete="off"
+              placeholder="Observações (opcional)"
+              class="h-11"
             />
           </div>
-          <p v-if="errorFor('installment_count')" class="text-sm text-red-500">
-            {{ errorFor("installment_count") }}
-          </p>
         </div>
 
-        <div class="grid gap-2">
-          <Label for="notes">Observações</Label>
-          <Input
-            id="notes"
-            v-model="notes"
-            placeholder="Observações (opcional)"
-          />
-        </div>
-
-        <DialogFooter>
-          <Button type="submit" :disabled="isSaving">
-            {{ transaction ? "Salvar" : "Adicionar" }}
+        <DialogFooter class="border-t px-6 py-4">
+          <Button
+            type="button"
+            variant="outline"
+            class="h-11 w-full sm:w-auto"
+            @click="emit('close')"
+          >
+            Cancelar
+          </Button>
+          <Button type="submit" class="h-11 w-full sm:w-auto" :disabled="isSaving">
+            {{ isSaving ? "Salvando..." : transaction ? "Salvar" : "Adicionar" }}
           </Button>
         </DialogFooter>
       </form>

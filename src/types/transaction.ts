@@ -1,6 +1,8 @@
 import type { CategoryType } from "@/types/category";
 
 export type TransactionType = Extract<CategoryType, "income" | "expense">;
+/** Filtro de tipo da listagem. `all` não filtra por tipo. */
+export type TransactionTypeFilter = TransactionType | "all";
 
 export type PaymentMethod =
   | "cash"
@@ -22,17 +24,22 @@ export interface Installment {
   due_date: string;
   amount: number;
   paid_date?: string | null;
+  /** Fatura (YYYY-MM) da parcela. Presente somente em lançamentos com cartão. */
+  invoice_month?: string | null;
 }
 
 export interface Transaction {
   id: string;
-  user_id: string;
   category_id: string;
   type: TransactionType;
   amount: number;
   description: string;
   notes?: string;
   payment_method: PaymentMethod;
+  /** Presente somente com `payment_method` `credit_card`. */
+  credit_card_id?: string;
+  /** Fatura (YYYY-MM) do lançamento com cartão. Gerado pelo servidor. */
+  invoice_month?: string | null;
   transaction_date: string;
   due_date: string;
   paid?: string | null;
@@ -44,7 +51,6 @@ export interface Transaction {
 
 /** Dados do formulário. Datas no formato YYYY-MM-DD. */
 export interface TransactionFormData {
-  user_id: string;
   category_id: string;
   type: TransactionType;
   amount: number;
@@ -52,6 +58,11 @@ export interface TransactionFormData {
   notes: string;
   payment_method: PaymentMethod;
   transaction_date: string;
-  due_date: string;
+  /** Ausente com `credit_card`: o servidor calcula o vencimento a partir do cartão. */
+  due_date?: string;
   installment_count: number;
+  /** Enviado somente com `payment_method` `credit_card`; o backend rejeita nas demais formas. */
+  credit_card_id?: string;
+  /** Fatura (YYYY-MM) de vencimento. Opcional com `credit_card`; omitido, o servidor usa a data da compra. */
+  invoice_month?: string;
 }

@@ -14,12 +14,28 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { useRouter } from "vue-router";
+import { AuthService } from "@/services";
+import { clearToken } from "@/lib/session";
+
+const router = useRouter();
+
+async function handleLogout() {
+  try {
+    await AuthService.logout();
+  } catch (err) {
+    console.error("Erro ao encerrar sessão:", err);
+  } finally {
+    clearToken();
+    await router.push({ name: "login" });
+  }
+}
 </script>
 
 <template>
   <div>
     <SidebarProvider>
-      <AppSidebar />
+      <AppSidebar @logout="handleLogout" />
       <SidebarInset>
         <header
           class="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12"

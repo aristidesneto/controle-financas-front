@@ -1,6 +1,10 @@
 import axios from "axios";
 import type { ApiResponse } from "@/types/api";
-import type { Transaction, TransactionFormData } from "@/types/transaction";
+import type {
+  Transaction,
+  TransactionFormData,
+  TransactionTypeFilter,
+} from "@/types/transaction";
 import api from "@/lib/axios";
 
 export interface TransactionFieldError {
@@ -11,10 +15,10 @@ export interface TransactionFieldError {
 /** Datas viajam como RFC3339 em meio-dia UTC, para não mudar de dia entre fusos. */
 const toApiDate = (date: string) => `${date}T12:00:00Z`;
 
-const toPayload = (data: TransactionFormData) => ({
+const toPayload = ({ due_date, ...data }: TransactionFormData) => ({
   ...data,
   transaction_date: toApiDate(data.transaction_date),
-  due_date: toApiDate(data.due_date),
+  ...(due_date ? { due_date: toApiDate(due_date) } : {}),
 });
 
 /** Extrai os erros por campo de uma resposta 422 do backend. */
@@ -29,8 +33,14 @@ export function getTransactionFieldErrors(
 export class TransactionService {
   private static endpoint = "/transaction";
 
-  static async getAll(): Promise<Transaction[]> {
-    const { data } = await api.get<ApiResponse<Transaction[]>>(this.endpoint);
+  /** Lista lançamentos do mês (YYYY-MM) e do tipo informados; o servidor filtra. */
+  static async list(filters: {
+    month: string;
+    type: TransactionTypeFilter;
+  }): Promise<Transaction[]> {
+    const { data } = await api.get<ApiResponse<Transaction[]>>(this.endpoint, {
+      params: filters,
+    });
     return data.data;
   }
 
