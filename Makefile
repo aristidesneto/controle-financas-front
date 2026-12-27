@@ -1,7 +1,9 @@
+# VITE_API_URL é lida do .env local (KEY=valor).
+-include .env
+
 REGISTRY     ?= ghcr.io
 IMAGE        ?= $(REGISTRY)/aristidesneto/controle-financas-front
 VERSION      ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
-VITE_API_URL ?=
 GHCR_USER    ?= aristidesneto
 
 .PHONY: run check-api-url build login push
@@ -10,7 +12,7 @@ run:
 	yarn run dev
 
 check-api-url:
-	@test -n "$(VITE_API_URL)" || { echo "defina VITE_API_URL, ex.: make build VITE_API_URL=https://api.exemplo.com" >&2; exit 1; }
+	@test -n "$(VITE_API_URL)" || { echo "defina VITE_API_URL no .env" >&2; exit 1; }
 
 # Tags: <VERSION> (commit curto) e latest.
 build: check-api-url
