@@ -1,16 +1,11 @@
 import axios from "axios";
-import type { ApiResponse } from "@/types/api";
+import type { ApiResponse, FieldError } from "@/types/api";
 import type {
   Transaction,
   TransactionFormData,
   TransactionTypeFilter,
 } from "@/types/transaction";
 import api from "@/lib/axios";
-
-export interface TransactionFieldError {
-  field: string;
-  message: string;
-}
 
 /** Datas viajam como RFC3339 em meio-dia UTC, para não mudar de dia entre fusos. */
 const toApiDate = (date: string) => `${date}T12:00:00Z`;
@@ -26,7 +21,7 @@ export function getTransactionFieldErrors(
   err: unknown
 ): Record<string, string> | null {
   if (!axios.isAxiosError(err) || err.response?.status !== 422) return null;
-  const fields: TransactionFieldError[] = err.response.data?.fields ?? [];
+  const fields: FieldError[] = err.response.data?.fields ?? [];
   return Object.fromEntries(fields.map((f) => [f.field, f.message]));
 }
 

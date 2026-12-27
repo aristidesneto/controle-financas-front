@@ -9,7 +9,7 @@ import TransactionDetailsDialog from "@/components/transaction/TransactionDetail
 import CategoryDeleteDialog from "@/components/category/CategoryDeleteDialog.vue";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatCurrency } from "@/helpers/money";
+import { formatCents } from "@/helpers/money";
 import {
   formatYearMonth,
   shiftYearMonth,
@@ -75,13 +75,13 @@ const filteredOccurrences = computed(() => {
 const totalIncome = computed(() =>
   monthOccurrences.value
     .filter((o) => o.transaction.type === "income")
-    .reduce((sum, o) => sum + o.amount, 0)
+    .reduce((sum, o) => sum + o.amountCents, 0)
 );
 
 const totalExpense = computed(() =>
   monthOccurrences.value
     .filter((o) => o.transaction.type === "expense")
-    .reduce((sum, o) => sum + o.amount, 0)
+    .reduce((sum, o) => sum + o.amountCents, 0)
 );
 
 const balance = computed(() => totalIncome.value - totalExpense.value);
@@ -277,13 +277,13 @@ const confirmDelete = async () => {
       <div class="col-span-1 space-y-4">
         <CardResume
           title="Total Receita"
-          :content="formatCurrency(totalIncome)"
+          :content="formatCents(totalIncome)"
         />
         <CardResume
           title="Total Despesas"
-          :content="formatCurrency(totalExpense)"
+          :content="formatCents(totalExpense)"
         />
-        <CardResume title="Saldo" :content="formatCurrency(balance)" />
+        <CardResume title="Saldo" :content="formatCents(balance)" />
       </div>
     </div>
 

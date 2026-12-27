@@ -8,7 +8,7 @@ import {
   type OccurrenceStatus,
   type TransactionOccurrence,
 } from "@/helpers/transactionOccurrences";
-import { formatCurrency } from "@/helpers/money";
+import { formatCents } from "@/helpers/money";
 import { formatDate } from "@/helpers/money";
 import {
   Table,
@@ -99,7 +99,7 @@ const sortedOccurrences = computed(() =>
                 : 'text-red-600'
             "
           >
-            {{ formatCurrency(occurrence.amount) }}
+            {{ formatCents(occurrence.amountCents) }}
           </TableCell>
           <TableCell
             :class="statusClasses[occurrenceStatus(occurrence, today)]"

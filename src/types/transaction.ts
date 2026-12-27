@@ -22,7 +22,7 @@ export const paymentMethodLabels: Record<PaymentMethod, string> = {
 export interface Installment {
   number: number;
   due_date: string;
-  amount: number;
+  amount_cents: number;
   paid_date?: string | null;
   /** Fatura (YYYY-MM) da parcela. Presente somente em lançamentos com cartão. */
   invoice_month?: string | null;
@@ -32,7 +32,7 @@ export interface Transaction {
   id: string;
   category_id: string;
   type: TransactionType;
-  amount: number;
+  amount_cents: number;
   description: string;
   notes?: string;
   payment_method: PaymentMethod;
@@ -53,7 +53,7 @@ export interface Transaction {
 export interface TransactionFormData {
   category_id: string;
   type: TransactionType;
-  amount: number;
+  amount_cents: number;
   description: string;
   notes: string;
   payment_method: PaymentMethod;

@@ -77,7 +77,7 @@ function resetForm() {
   const t = props.transaction;
   type.value = t?.type ?? "expense";
   categoryId.value = t?.category_id ?? "";
-  amount.value = t?.amount;
+  amount.value = t ? t.amount_cents / 100 : undefined;
   description.value = t?.description ?? "";
   notes.value = t?.notes ?? "";
   paymentMethod.value = t?.payment_method ?? "pix";
@@ -121,7 +121,7 @@ const handleSubmit = () => {
   emit("save", {
     category_id: categoryId.value,
     type: type.value,
-    amount: Number(amount.value ?? 0),
+    amount_cents: Math.round(Number(amount.value ?? 0) * 100),
     description: description.value,
     notes: notes.value,
     payment_method: paymentMethod.value,
@@ -196,13 +196,13 @@ const handleSubmit = () => {
                   v-model.number="amount"
                   type="number"
                   step="0.01"
-                  min="0"
+                  min="0.01"
                   placeholder="0,00"
                   class="h-12 pl-10 text-xl font-semibold"
                 />
               </div>
-              <p v-if="errorFor('amount')" class="text-sm text-red-500">
-                {{ errorFor("amount") }}
+              <p v-if="errorFor('amount_cents')" class="text-sm text-red-500">
+                {{ errorFor("amount_cents") }}
               </p>
             </div>
 

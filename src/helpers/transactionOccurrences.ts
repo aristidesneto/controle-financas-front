@@ -12,7 +12,7 @@ export interface TransactionOccurrence {
   installment: Installment | null;
   date: string;
   dueDate: string;
-  amount: number;
+  amountCents: number;
 }
 
 export type OccurrenceStatus = "pago" | "vencido" | "aberto";
@@ -28,9 +28,13 @@ export const expandOccurrences = (
           key: transaction.id,
           transaction,
           installment: null,
-          date: transaction.transaction_date.slice(0, 10),
+          // Cartão entra na fatura: o servidor já calcula due_date no mês da fatura.
+          date: (transaction.payment_method === "credit_card"
+            ? transaction.due_date
+            : transaction.transaction_date
+          ).slice(0, 10),
           dueDate: transaction.due_date.slice(0, 10),
-          amount: transaction.amount,
+          amountCents: transaction.amount_cents,
         },
       ];
     }
@@ -40,7 +44,7 @@ export const expandOccurrences = (
       installment,
       date: installment.due_date.slice(0, 10),
       dueDate: installment.due_date.slice(0, 10),
-      amount: installment.amount,
+      amountCents: installment.amount_cents,
     }));
   });
 

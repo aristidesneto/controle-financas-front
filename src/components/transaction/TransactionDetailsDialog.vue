@@ -3,7 +3,7 @@ import { computed } from "vue";
 import type { Category } from "@/types/category";
 import type { Transaction } from "@/types/transaction";
 import { paymentMethodLabels } from "@/types/transaction";
-import { formatCurrency, formatDate } from "@/helpers/money";
+import { formatCents, formatDate } from "@/helpers/money";
 import { formatMonthKey } from "@/helpers/month";
 import {
   Dialog,
@@ -57,7 +57,7 @@ const statusLabel = (paidDate: string | null | undefined) =>
           </div>
           <div>
             <dt class="text-muted-foreground">Valor total</dt>
-            <dd>{{ formatCurrency(transaction.amount) }}</dd>
+            <dd>{{ formatCents(transaction.amount_cents) }}</dd>
           </div>
           <div>
             <dt class="text-muted-foreground">Forma de pagamento</dt>
@@ -115,7 +115,7 @@ const statusLabel = (paidDate: string | null | undefined) =>
                     {{ installment.invoice_month ? formatMonthKey(installment.invoice_month) : "—" }}
                   </TableCell>
                   <TableCell class="text-right">
-                    {{ formatCurrency(installment.amount) }}
+                    {{ formatCents(installment.amount_cents) }}
                   </TableCell>
                   <TableCell>{{ statusLabel(installment.paid_date) }}</TableCell>
                 </TableRow>
