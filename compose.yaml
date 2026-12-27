@@ -14,3 +14,10 @@ services:
       timeout: 3s
       retries: 3
       start_period: 5s
+    networks:
+      - fcontrol
+
+networks:
+  fcontrol:
+    external: true
+    name: fcontrol
