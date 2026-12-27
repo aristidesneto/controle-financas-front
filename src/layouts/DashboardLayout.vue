@@ -1,12 +1,12 @@
 <script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import AppSidebar from "@/components/AppSidebar.vue";
 import {
   Breadcrumb,
   BreadcrumbItem,
-  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
-  BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -14,17 +14,30 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { useRouter } from "vue-router";
 import { AuthService } from "@/services";
 import { clearToken } from "@/lib/session";
+import type { UserResponse } from "@/types/user";
 
 const router = useRouter();
+const route = useRoute();
+
+const pageTitle = computed(() => route.meta.title ?? "");
+const user = ref<UserResponse | null>(null);
+const userError = ref(false);
+
+onMounted(async () => {
+  try {
+    user.value = await AuthService.me();
+  } catch {
+    userError.value = true;
+  }
+});
 
 async function handleLogout() {
   try {
     await AuthService.logout();
-  } catch (err) {
-    console.error("Erro ao encerrar sessão:", err);
+  } catch {
+    // Mesmo com falha no servidor, a sessão local é encerrada.
   } finally {
     clearToken();
     await router.push({ name: "login" });
@@ -35,7 +48,11 @@ async function handleLogout() {
 <template>
   <div>
     <SidebarProvider>
-      <AppSidebar @logout="handleLogout" />
+      <AppSidebar
+        :user="user"
+        :user-error="userError"
+        @logout="handleLogout"
+      />
       <SidebarInset>
         <header
           class="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12"
@@ -45,14 +62,8 @@ async function handleLogout() {
             <Separator orientation="vertical" class="mr-2 h-4" />
             <Breadcrumb>
               <BreadcrumbList>
-                <BreadcrumbItem class="hidden md:block">
-                  <BreadcrumbLink href="#">
-                    Building Your Application
-                  </BreadcrumbLink>
-                </BreadcrumbItem>
-                <BreadcrumbSeparator class="hidden md:block" />
                 <BreadcrumbItem>
-                  <BreadcrumbPage>Data Fetching</BreadcrumbPage>
+                  <BreadcrumbPage>{{ pageTitle }}</BreadcrumbPage>
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>

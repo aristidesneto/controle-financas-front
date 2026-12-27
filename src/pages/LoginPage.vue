@@ -48,7 +48,7 @@ async function handleLogin(credentials: LoginCredentials) {
           >
             <GalleryVerticalEnd class-name="size-4" />
           </div>
-          Acme Inc.
+          FControl
         </a>
       </div>
       <div class="flex flex-1 items-center justify-center">

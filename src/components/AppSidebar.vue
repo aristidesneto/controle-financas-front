@@ -1,87 +1,76 @@
 <script setup lang="ts">
-import type { SidebarProps } from "@/components/ui/sidebar";
-
-import {
-  AudioWaveform,
-  Command,
-  Frame,
-  GalleryVerticalEnd,
-  PieChart,
-} from "lucide-vue-next";
-import NavProjects from "@/components/NavProjects.vue";
+import { LayoutDashboard, Receipt, Tags, Wallet } from "lucide-vue-next";
 import NavUser from "@/components/NavUser.vue";
-import TeamSwitcher from "@/components/TeamSwitcher.vue";
-
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
+  SidebarGroup,
   SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import type { UserResponse } from "@/types/user";
 
-const props = withDefaults(defineProps<SidebarProps>(), {
-  collapsible: "icon",
-});
+defineProps<{
+  user: UserResponse | null;
+  userError: boolean;
+}>();
 
 const emit = defineEmits<{
   logout: [];
 }>();
 
-// This is sample data.
-const data = {
-  user: {
-    name: "shadcn",
-    email: "m@example.com",
-    avatar: "/avatars/shadcn.jpg",
-  },
-  teams: [
-    {
-      name: "Acme Inc",
-      logo: GalleryVerticalEnd,
-      plan: "Enterprise",
-    },
-    {
-      name: "Acme Corp.",
-      logo: AudioWaveform,
-      plan: "Startup",
-    },
-    {
-      name: "Evil Corp.",
-      logo: Command,
-      plan: "Free",
-    },
-  ],
-  projects: [
-    {
-      name: "Dashboard",
-      url: "dashboard",
-      icon: Frame,
-    },
-    {
-      name: "Despesas",
-      url: "transactions",
-      icon: PieChart,
-    },
-    {
-      name: "Categorias",
-      url: "categories",
-      icon: PieChart,
-    },
-  ],
-};
+const menuItems = [
+  { title: "Dashboard", route: "dashboard", icon: LayoutDashboard },
+  { title: "Despesas", route: "transactions", icon: Receipt },
+  { title: "Categorias", route: "categories", icon: Tags },
+];
 </script>
 
 <template>
-  <Sidebar v-bind="props">
+  <Sidebar collapsible="icon">
     <SidebarHeader>
-      <TeamSwitcher :teams="data.teams" />
+      <div
+        class="flex items-center gap-2 px-2 py-1.5 group-data-[collapsible=icon]:justify-center"
+      >
+        <div
+          class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground"
+        >
+          <Wallet class="size-4" />
+        </div>
+        <div
+          class="grid text-left text-sm leading-tight group-data-[collapsible=icon]:hidden"
+        >
+          <span class="truncate font-semibold">FControl</span>
+          <span class="truncate text-xs text-muted-foreground">
+            Controle financeiro
+          </span>
+        </div>
+      </div>
     </SidebarHeader>
     <SidebarContent>
-      <NavProjects :projects="data.projects" />
+      <SidebarGroup>
+        <SidebarMenu>
+          <SidebarMenuItem v-for="item in menuItems" :key="item.route">
+            <SidebarMenuButton as-child :tooltip="item.title">
+              <RouterLink :to="{ name: item.route }">
+                <component :is="item.icon" />
+                <span>{{ item.title }}</span>
+              </RouterLink>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarGroup>
     </SidebarContent>
     <SidebarFooter>
-      <NavUser :user="data.user" @logout="emit('logout')" />
+      <NavUser
+        :user="user"
+        :user-error="userError"
+        @logout="emit('logout')"
+      />
     </SidebarFooter>
     <SidebarRail />
   </Sidebar>
