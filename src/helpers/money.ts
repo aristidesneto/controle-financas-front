@@ -11,6 +11,15 @@ export const formatCurrency = (value: number): string => {
 };
 
 /**
+ * Formata um valor em centavos (inteiro, como no contrato da API) em BRL
+ * @param cents - Valor em centavos
+ * @returns string - Valor formatado em BRL
+ */
+export const formatCents = (cents: number): string => {
+  return formatCurrency(cents / 100);
+};
+
+/**
  * Calcula a variação percentual entre dois valores
  * @param currentValue - Valor atual
  * @param previousValue - Valor anterior
@@ -48,14 +57,4 @@ export const calculateSavingsRate = (
 export const formatDate = (dateString: string): string => {
   const [year, month, day] = dateString.slice(0, 10).split("-");
   return `${day}/${month}/${year}`;
-};
-
-/**
- * Calcula o saldo (receita - despesa)
- * @param revenue - Receita total
- * @param expenses - Despesas totais
- * @returns number - Saldo calculado
- */
-export const calculateBalance = (revenue: number, expenses: number): number => {
-  return revenue - expenses;
 };

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { getColorByName } from "@/helpers/colors";
 import { Bar } from "vue-chartjs";
 import {
@@ -11,6 +12,11 @@ import {
   Legend,
 } from "chart.js";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import type { DashboardMonth } from "@/types/dashboard";
+
+const props = defineProps<{
+  monthly: DashboardMonth[];
+}>();
 
 ChartJS.register(
   CategoryScale,
@@ -21,43 +27,37 @@ ChartJS.register(
   Legend
 );
 
-const chartData = {
-  labels: [
-    "Jul/2024",
-    "Ago/2024",
-    "Set/2024",
-    "Out/2024",
-    "Nov/2024",
-    "Dez/2024",
-    "Jan/2025",
-    "Fev/2025",
-    "Mar/2025",
-    "Abr/2025",
-    "Mai/2025",
-    "Jun/2025",
-  ],
+/** "2026-01" -> "Jan/2026" */
+const monthLabel = (key: string): string => {
+  const [year, month] = key.split("-").map(Number);
+  const short = new Intl.DateTimeFormat("pt-BR", {
+    month: "short",
+    timeZone: "UTC",
+  })
+    .format(new Date(Date.UTC(year, month - 1, 1)))
+    .replace(".", "");
+  return `${short.charAt(0).toUpperCase()}${short.slice(1)}/${year}`;
+};
+
+const chartData = computed(() => ({
+  labels: props.monthly.map((item) => monthLabel(item.month)),
   datasets: [
     {
       label: "Receitas",
-      data: [
-        4500, 5200, 4800, 5800, 6000, 5500, 4500, 5200, 4800, 5800, 6000, 5500,
-      ],
+      data: props.monthly.map((item) => item.income_cents / 100),
       borderColor: "rgb(34, 197, 94)",
       backgroundColor: getColorByName("green").background,
-      // backgroundColor: "rgba(34, 197, 94, 0.8)",
       tension: 0.4,
     },
     {
       label: "Despesas",
-      data: [
-        3200, 3800, 3500, 4200, 4500, 4000, 3200, 3800, 3500, 4200, 4500, 4000,
-      ],
+      data: props.monthly.map((item) => item.expense_cents / 100),
       borderColor: "rgb(239, 68, 68)",
       backgroundColor: getColorByName("red").background,
       tension: 0.4,
     },
   ],
-};
+}));
 
 const chartOptions = {
   responsive: true,

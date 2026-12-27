@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { generateChartColors } from "@/helpers/colors";
+import { computed } from "vue";
 import { Pie } from "vue-chartjs";
 import {
   Chart as ChartJS,
@@ -11,7 +11,11 @@ import {
   Legend,
 } from "chart.js";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
-import { formatCurrency } from "@/helpers/money";
+import type { DashboardCategoryExpense } from "@/types/dashboard";
+
+const props = defineProps<{
+  categories: DashboardCategoryExpense[];
+}>();
 
 ChartJS.register(
   CategoryScale,
@@ -22,43 +26,15 @@ ChartJS.register(
   Legend
 );
 
-const categories = [
-  {
-    name: "Habitação",
-    value: 40,
-  },
-  {
-    name: "Alimentação",
-    value: 20,
-  },
-  {
-    name: "Transporte",
-    value: 80,
-  },
-  {
-    name: "Educação",
-    value: 10,
-  },
-  {
-    name: "Outros",
-    value: 55,
-  },
-];
-
-// Gerar 5 cores aleatórias para um gráfico
-const chartColors = generateChartColors(categories.length);
-
-const chartData = {
-  labels: categories.map((category) => category.name),
+const chartData = computed(() => ({
+  labels: props.categories.map((category) => category.name),
   datasets: [
     {
-      backgroundColor: categories.map(
-        (_, i) => chartColors[i % chartColors.length]
-      ),
-      data: categories.map((category) => category.value),
+      backgroundColor: props.categories.map((category) => category.color),
+      data: props.categories.map((category) => category.amount_cents / 100),
     },
   ],
-};
+}));
 
 const chartOptions = {
   responsive: true,
@@ -79,7 +55,13 @@ const chartOptions = {
       </CardHeader>
       <CardContent>
         <div class="min-h-[350px]">
-          <Pie :data="chartData" :options="chartOptions" />
+          <p
+            v-if="categories.length === 0"
+            class="text-sm text-muted-foreground"
+          >
+            Sem despesas no mês.
+          </p>
+          <Pie v-else :data="chartData" :options="chartOptions" />
         </div>
       </CardContent>
     </Card>
