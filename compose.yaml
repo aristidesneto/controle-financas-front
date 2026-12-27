@@ -1,0 +1,16 @@
+name: controle-financas-front
+
+services:
+  web:
+    image: ghcr.io/aristidesneto/controle-financas-front:${FRONT_IMAGE_TAG:-latest}
+    ports:
+      - "${FRONT_PORT:-3000}:8080"
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
