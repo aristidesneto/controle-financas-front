@@ -1,5 +1,13 @@
 import { createRouter, createWebHistory } from "vue-router";
+import { refreshSession } from "@/lib/axios";
 import { getToken } from "@/lib/session";
+
+declare module "vue-router" {
+  interface RouteMeta {
+    requiresAuth?: boolean;
+    title?: string;
+  }
+}
 
 const router = createRouter({
   history: createWebHistory(),
@@ -13,16 +21,19 @@ const router = createRouter({
           path: "",
           name: "dashboard",
           component: () => import("../pages/DashboardPage.vue"),
+          meta: { title: "Dashboard" },
         },
         {
           path: "transactions",
           name: "transactions",
           component: () => import("../pages/TransactionsPage.vue"),
+          meta: { title: "Despesas" },
         },
         {
           path: "categories",
           name: "categories",
           component: () => import("../pages/CategoriesPage.vue"),
+          meta: { title: "Categorias" },
         },
       ],
     },
@@ -40,10 +51,12 @@ const router = createRouter({
   ],
 });
 
-router.beforeEach((to) => {
-  const isAuthenticated = Boolean(getToken());
-  if (to.meta.requiresAuth && !isAuthenticated) return { name: "login" };
-  if (to.name === "login" && isAuthenticated) return { name: "dashboard" };
+router.beforeEach(async (to) => {
+  if (to.meta.requiresAuth) {
+    if (getToken() || (await refreshSession())) return;
+    return { name: "login" };
+  }
+  if (to.name === "login" && getToken()) return { name: "dashboard" };
 });
 
 export default router;
