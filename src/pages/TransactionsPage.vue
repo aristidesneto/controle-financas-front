@@ -92,6 +92,28 @@ const balance = computed(() => totalIncome.value - totalExpense.value);
 
 const showDetails = ref(false);
 const detailsTransaction = ref<Transaction | null>(null);
+const isUpdatingPayment = ref(false);
+const paymentError = ref<string | null>(null);
+
+const handleSetInstallmentPaid = async (number: number, paidDate: string | null) => {
+  if (!detailsTransaction.value) return;
+
+  try {
+    isUpdatingPayment.value = true;
+    paymentError.value = null;
+    detailsTransaction.value = await TransactionService.setInstallmentPaid(
+      detailsTransaction.value.id,
+      number,
+      paidDate
+    );
+    await loadTransactions();
+  } catch (err) {
+    paymentError.value = "Erro ao atualizar pagamento da parcela";
+    console.error("Erro ao atualizar pagamento da parcela:", err);
+  } finally {
+    isUpdatingPayment.value = false;
+  }
+};
 
 const goToPreviousMonth = () => {
   period.value = shiftYearMonth(period.value, -1);
@@ -103,6 +125,7 @@ const goToNextMonth = () => {
 
 const handleViewDetails = (transaction: Transaction) => {
   detailsTransaction.value = transaction;
+  paymentError.value = null;
   showDetails.value = true;
 };
 
@@ -316,7 +339,10 @@ const confirmDelete = async (scope: DeleteScope) => {
       :is-open="showDetails"
       :transaction="detailsTransaction"
       :categories="categories"
+      :is-updating-payment="isUpdatingPayment"
+      :payment-error="paymentError"
       @close="showDetails = false"
+      @set-installment-paid="handleSetInstallmentPaid"
     />
 
     <TransactionDeleteDialog

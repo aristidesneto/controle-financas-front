@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import type { Category } from "@/types/category";
 import type { Transaction } from "@/types/transaction";
 import { paymentMethodLabels } from "@/types/transaction";
 import { formatCents, formatDate } from "@/helpers/money";
 import { formatMonthKey } from "@/helpers/month";
+import { toIsoDate } from "@/helpers/transactionOccurrences";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -25,10 +29,13 @@ const props = defineProps<{
   isOpen: boolean;
   transaction: Transaction | null;
   categories: Category[];
+  isUpdatingPayment: boolean;
+  paymentError: string | null;
 }>();
 
 const emit = defineEmits<{
   close: [];
+  setInstallmentPaid: [number: number, paidDate: string | null];
 }>();
 
 const categoryName = computed(
@@ -46,6 +53,18 @@ const paymentStatus = computed(() => {
   const paid = installments.filter((i) => i.paid_date).length;
   return `${paid} de ${installments.length} parcelas pagas`;
 });
+const paymentDate = ref(toIsoDate(new Date()));
+watch(
+  () => props.transaction,
+  () => {
+    paymentDate.value = toIsoDate(new Date());
+  }
+);
+
+// Pagamento à vista e parcelado sem cartão é por parcela; com cartão, vale para a fatura e não é editado aqui.
+const canChangePayment = computed(
+  () => props.transaction?.payment_method !== "credit_card"
+);
 </script>
 
 <template>
@@ -96,6 +115,11 @@ const paymentStatus = computed(() => {
           <h3 class="text-sm font-medium">
             Parcelas ({{ transaction.installments.length }})
           </h3>
+          <div v-if="canChangePayment" class="grid gap-2 sm:max-w-[50%]">
+            <Label for="payment_date">Data do pagamento</Label>
+            <Input id="payment_date" v-model="paymentDate" type="date" class="h-11" />
+          </div>
+          <p v-if="paymentError" class="text-sm text-red-500">{{ paymentError }}</p>
           <div class="max-h-[40vh] overflow-y-auto rounded-md border">
             <Table>
               <TableHeader>
@@ -107,6 +131,7 @@ const paymentStatus = computed(() => {
                   </TableHead>
                   <TableHead class="text-right">Valor</TableHead>
                   <TableHead>Situação</TableHead>
+                  <TableHead v-if="canChangePayment" class="text-right">Ação</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -125,6 +150,25 @@ const paymentStatus = computed(() => {
                     {{ formatCents(installment.amount_cents) }}
                   </TableCell>
                   <TableCell>{{ statusLabel(installment.paid_date) }}</TableCell>
+                  <TableCell v-if="canChangePayment" class="text-right">
+                    <Button
+                      v-if="installment.paid_date"
+                      variant="outline"
+                      size="sm"
+                      :disabled="isUpdatingPayment"
+                      @click="emit('setInstallmentPaid', installment.number, null)"
+                    >
+                      Desfazer
+                    </Button>
+                    <Button
+                      v-else
+                      size="sm"
+                      :disabled="isUpdatingPayment || !paymentDate"
+                      @click="emit('setInstallmentPaid', installment.number, paymentDate)"
+                    >
+                      Marcar pago
+                    </Button>
+                  </TableCell>
                 </TableRow>
               </TableBody>
             </Table>
