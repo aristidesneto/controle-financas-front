@@ -3,8 +3,11 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { ChevronLeft, ChevronRight } from "lucide-vue-next";
 import { isAxiosError } from "axios";
-import type { CreditCardFormData, CreditCardSummary, InvoiceStatus } from "@/types/creditCard";
+import type { CreditCardFormData, CreditCardImportInput, CreditCardImportResult, CreditCardSummary, InvoiceStatus } from "@/types/creditCard";
+import type { Category } from "@/types/category";
+import type { ValidationErrorResponse } from "@/types/api";
 import CreditCardForm from "@/components/creditCard/CreditCardForm.vue";
+import CreditCardImportDialog from "@/components/creditCard/CreditCardImportDialog.vue";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatCents, formatDate } from "@/helpers/money";
@@ -16,6 +19,7 @@ import {
   type YearMonth,
 } from "@/helpers/month";
 import { CreditCardService } from "@/services/creditCardService";
+import { CategoryService } from "@/services/categoryService";
 
 const summaries = ref<CreditCardSummary[]>([]);
 const isLoading = ref(false);
@@ -27,6 +31,16 @@ const isSaving = ref(false);
 const cardToDelete = ref<CreditCardSummary | null>(null);
 const deleteError = ref<string | null>(null);
 const isDeleting = ref(false);
+const showImport = ref(false);
+const importCategories = ref<Category[]>([]);
+const categoriesLoading = ref(false);
+const categoriesError = ref<string | null>(null);
+const importResult = ref<CreditCardImportResult | null>(null);
+const importInput = ref<CreditCardImportInput | null>(null);
+const importError = ref<string | null>(null);
+const importMessage = ref<string | null>(null);
+const isImportSubmitting = ref(false);
+let importContext = 0;
 
 const route = useRoute();
 const initialMonth = typeof route.query.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(route.query.month)
@@ -69,7 +83,7 @@ async function load() {
 
 onMounted(load);
 watch(period, load, { flush: "sync" });
-onBeforeUnmount(() => { request++; });
+onBeforeUnmount(() => { request++; importContext++; });
 
 const goToPreviousMonth = () => {
   period.value = shiftYearMonth(period.value, -1);
@@ -78,6 +92,126 @@ const goToPreviousMonth = () => {
 const goToNextMonth = () => {
   period.value = shiftYearMonth(period.value, 1);
 };
+
+function resetImportPreview() {
+  importResult.value = null;
+  importInput.value = null;
+  importError.value = null;
+}
+
+async function loadImportCategories() {
+  const current = importContext;
+  categoriesLoading.value = true;
+  categoriesError.value = null;
+  try {
+    const categories = await CategoryService.getAllWithoutPagination();
+    if (current === importContext) importCategories.value = categories;
+  } catch (err) {
+    if (current === importContext) categoriesError.value = "Não foi possível carregar as categorias.";
+    console.error("Erro ao carregar categorias para importação:", err);
+  } finally {
+    if (current === importContext) categoriesLoading.value = false;
+  }
+}
+
+function openImport() {
+  importContext++;
+  importMessage.value = null;
+  importCategories.value = [];
+  resetImportPreview();
+  showImport.value = true;
+  void loadImportCategories();
+}
+
+function closeImport() {
+  if (isImportSubmitting.value) return;
+  importContext++;
+  showImport.value = false;
+  resetImportPreview();
+}
+
+function importValidationMessage(err: unknown): string | null {
+  if (!isAxiosError<ValidationErrorResponse>(err) || err.response?.status !== 422) return null;
+  const fields = err.response.data.fields;
+  if (!Array.isArray(fields) || fields.length === 0) return "Os dados da importação são inválidos.";
+  const names: Record<string, string> = {
+    purchase_date: "data da compra", description: "descrição", installment: "parcela",
+    total_installments: "total de parcelas", amount: "valor da parcela",
+    purchase_total_amount: "valor total", purchase_reference: "referência da fatura",
+    purchase_id: "identidade da compra", transaction_id: "identificador do lançamento", action: "ação",
+    invoice_month: "mês da fatura", category_id: "categoria", credit_card_id: "cartão", csv: "arquivo",
+  };
+  return fields.map(({ field, message }) => {
+    const line = /^lines\[(\d+)\](?:\.(.+))?$/.exec(field);
+    const label = line ? `Linha ${line[1]}${line[2] ? ` (${names[line[2]] ?? line[2]})` : ""}` : (names[field] ?? field);
+    return `${label}: ${message}`;
+  }).join("\n");
+}
+
+async function previewImport(input: CreditCardImportInput) {
+  if (isImportSubmitting.value) return;
+  const current = importContext;
+  resetImportPreview();
+  isImportSubmitting.value = true;
+  try {
+    const result = await CreditCardService.importCSV(input, true);
+    if (!result.dry_run) throw new Error("Resposta de prévia inválida");
+    if (current === importContext) {
+      importInput.value = input;
+      importResult.value = result;
+    }
+  } catch (err) {
+    if (current === importContext) {
+      importError.value = importValidationMessage(err) ?? "Não foi possível gerar a prévia. Verifique o arquivo e tente novamente.";
+    }
+    console.error("Erro ao gerar prévia da importação:", err);
+  } finally {
+    isImportSubmitting.value = false;
+  }
+}
+
+async function confirmImport() {
+  if (isImportSubmitting.value || !importInput.value || !importResult.value) return;
+  if (importResult.value.has_conflicts || importResult.value.lines.some((line) => line.status === "review")) {
+    importError.value = "Resolva os conflitos no arquivo e gere uma nova prévia antes de confirmar.";
+    return;
+  }
+  const current = importContext;
+  const input = importInput.value;
+  isImportSubmitting.value = true;
+  importError.value = null;
+  try {
+    const result = await CreditCardService.importCSV(input, false);
+    if (result.dry_run) throw new Error("Resposta de confirmação inválida");
+    if (current !== importContext) return;
+    showImport.value = false;
+    importContext++;
+    resetImportPreview();
+    let created = 0;
+    let existing = 0;
+    for (const line of result.lines) {
+      if (line.status === "new") created++;
+      else if (line.status === "existing") existing++;
+    }
+    importMessage.value = `Fatura ${input.invoiceMonth}: ${created} linha(s) com compra criada e ${existing} com compra existente. A categoria selecionada aplica-se às novas compras, cujas parcelas ficam em aberto; as existentes mantêm categoria e pagamentos, inclusive nas reimportações conciliadas.`;
+    if (month.value !== input.invoiceMonth) {
+      period.value = { year: Number(input.invoiceMonth.slice(0, 4)), month: Number(input.invoiceMonth.slice(5, 7)) };
+    } else {
+      await load();
+    }
+  } catch (err) {
+    if (current === importContext) {
+      const validation = importValidationMessage(err);
+      resetImportPreview();
+      importError.value = validation
+        ? `A confirmação foi revalidada e nenhuma alteração foi gravada. Corrija os dados e gere uma nova prévia.\n${validation}`
+        : "Não foi possível confirmar a importação. Confira a fatura antes de tentar novamente, pois os lançamentos podem ter sido gravados.";
+    }
+    console.error("Erro ao confirmar importação:", err);
+  } finally {
+    isImportSubmitting.value = false;
+  }
+}
 
 function openForm(card?: CreditCardSummary) {
   selectedCard.value = card;
@@ -137,8 +271,13 @@ async function deleteCard() {
   <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="text-3xl font-bold tracking-tight">Cartões</h2>
-      <Button @click="openForm()">Novo cartão</Button>
+      <div class="flex flex-wrap gap-2">
+        <Button variant="outline" :disabled="isLoading || !!error || summaries.length === 0" @click="openImport">Importar fatura CSV</Button>
+        <Button @click="openForm()">Novo cartão</Button>
+      </div>
     </div>
+
+    <p v-if="importMessage" role="status" class="text-sm text-green-700">{{ importMessage }}</p>
 
     <div class="flex items-center justify-between gap-2">
       <Button
@@ -255,6 +394,23 @@ async function deleteCard() {
     <p class="text-xs text-muted-foreground">
       O limite usado soma parcelas não pagas a partir do mês atual, sem limite de meses futuros; parcelas de meses anteriores são excluídas.
     </p>
+
+    <CreditCardImportDialog
+      :is-open="showImport"
+      :cards="summaries"
+      :initial-month="month"
+      :categories="importCategories"
+      :categories-loading="categoriesLoading"
+      :categories-error="categoriesError"
+      :result="importResult"
+      :error="importError"
+      :is-submitting="isImportSubmitting"
+      @close="closeImport"
+      @preview="previewImport"
+      @confirm="confirmImport"
+      @change="resetImportPreview"
+      @retry-categories="loadImportCategories"
+    />
 
     <CreditCardForm
       :is-open="showForm"

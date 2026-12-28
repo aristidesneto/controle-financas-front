@@ -5,6 +5,8 @@ import type {
   CreditCardSummary,
   CreditCardInvoice,
   CreditCardInvoiceHeader,
+  CreditCardImportInput,
+  CreditCardImportResult,
 } from "@/types/creditCard";
 import api from "@/lib/axios";
 
@@ -41,6 +43,24 @@ export class CreditCardService {
       `${this.endpoint}/${id}/invoice`,
       { paid_date: paidDate },
       { params: { month } }
+    );
+    return data.data;
+  }
+
+  static async importCSV(
+    input: CreditCardImportInput,
+    dryRun: boolean
+  ): Promise<CreditCardImportResult> {
+    const formData = new FormData();
+    formData.append("file", input.file);
+    formData.append("category_id", input.categoryId);
+    formData.append("invoice_month", input.invoiceMonth);
+    formData.append("dry_run", String(dryRun));
+
+    const { data } = await api.post<ApiResponse<CreditCardImportResult>>(
+      `${this.endpoint}/${input.cardId}/import`,
+      formData,
+      { headers: { "Content-Type": undefined } }
     );
     return data.data;
   }

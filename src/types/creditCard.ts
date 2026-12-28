@@ -1,4 +1,28 @@
+import type { Transaction } from "@/types/transaction";
+
 export type InvoiceStatus = "empty" | "unpaid" | "partial" | "paid";
+
+export interface CreditCardImportInput {
+  cardId: string;
+  categoryId: string;
+  invoiceMonth: string;
+  file: File;
+}
+
+export interface CreditCardImportLine {
+  line: number;
+  status: "new" | "existing" | "review";
+  transaction_id?: string;
+  candidates: string[];
+  message?: string;
+}
+
+export interface CreditCardImportResult {
+  dry_run: boolean;
+  transactions: Transaction[];
+  lines: CreditCardImportLine[];
+  has_conflicts: boolean;
+}
 
 export interface CreditCardSummary {
   credit_card_id: string;
