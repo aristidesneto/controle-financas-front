@@ -1,3 +1,57 @@
+export type InvoiceStatus = "empty" | "unpaid" | "partial" | "paid";
+
+export interface CreditCardSummary {
+  credit_card_id: string;
+  name: string;
+  closing_day: number;
+  due_day: number;
+  limit_cents: number | null;
+  invoice_month: string;
+  closing_date: string;
+  due_date: string;
+  invoice_total_cents: number;
+  invoice_paid_cents: number;
+  invoice_status: InvoiceStatus;
+  installments_count: number;
+  used_limit_cents: number;
+  available_limit_cents: number | null;
+  best_purchase_day: number;
+}
+
+export interface CreditCardInvoiceHeader {
+  credit_card_id: string;
+  name: string;
+  invoice_month: string;
+  closing_date: string;
+  due_date: string;
+  total_cents: number;
+  paid_cents: number;
+  installments_count: number;
+  status: InvoiceStatus;
+  paid_date: string | null;
+}
+
+export interface CreditCardInvoiceItem {
+  transaction_id: string;
+  description: string;
+  category_id: string;
+  number: number;
+  installment_count: number;
+  amount_cents: number;
+  paid_date: string | null;
+  purchase_date: string;
+}
+
+export interface CreditCardInvoice extends CreditCardInvoiceHeader {
+  items: CreditCardInvoiceItem[];
+  pagination: {
+    page: number;
+    page_size: number;
+    total_items: number;
+    total_pages: number;
+  };
+}
+
 export interface CreditCard {
   id: string;
   name: string;

@@ -45,6 +45,11 @@ export class TransactionService {
     return data.data;
   }
 
+  static async getById(id: string): Promise<Transaction> {
+    const { data } = await api.get<ApiResponse<Transaction>>(`${this.endpoint}/${id}`);
+    return data.data;
+  }
+
   static async create(input: TransactionFormData): Promise<Transaction> {
     const { data } = await api.post<ApiResponse<Transaction>>(
       this.endpoint,

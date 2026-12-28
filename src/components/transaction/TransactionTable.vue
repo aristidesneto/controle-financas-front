@@ -93,6 +93,12 @@ const sortedOccurrences = computed(() =>
             >
               Recorrente
             </span>
+            <span
+              v-if="occurrence.transaction.payment_method === 'credit_card'"
+              class="ml-2 inline-flex items-center rounded-full border border-blue-600/30 bg-blue-600/10 px-2 py-0.5 text-xs font-medium text-blue-600"
+            >
+              Cartão
+            </span>
           </TableCell>
           <TableCell>{{
             categoryName(occurrence.transaction.category_id)

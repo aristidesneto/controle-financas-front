@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { LayoutDashboard, Receipt, Tags, Wallet } from "lucide-vue-next";
+import {
+  CreditCard,
+  LayoutDashboard,
+  Receipt,
+  Tags,
+  Wallet,
+} from "lucide-vue-next";
 import NavUser from "@/components/NavUser.vue";
 import {
   Sidebar,
@@ -26,6 +32,7 @@ const emit = defineEmits<{
 const menuItems = [
   { title: "Dashboard", route: "dashboard", icon: LayoutDashboard },
   { title: "Despesas", route: "transactions", icon: Receipt },
+  { title: "Cartões", route: "credit-cards", icon: CreditCard },
   { title: "Categorias", route: "categories", icon: Tags },
 ];
 </script>

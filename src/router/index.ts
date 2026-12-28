@@ -30,6 +30,18 @@ const router = createRouter({
           meta: { title: "Despesas" },
         },
         {
+          path: "credit-cards",
+          name: "credit-cards",
+          component: () => import("../pages/CreditCardsPage.vue"),
+          meta: { title: "Cartões" },
+        },
+        {
+          path: "credit-cards/:id",
+          name: "credit-card-detail",
+          component: () => import("../pages/CreditCardDetailPage.vue"),
+          meta: { title: "Fatura do cartão" },
+        },
+        {
           path: "categories",
           name: "categories",
           component: () => import("../pages/CategoriesPage.vue"),

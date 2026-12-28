@@ -13,6 +13,13 @@ import TransactionDetailsDialog from "@/components/transaction/TransactionDetail
 import TransactionDeleteDialog from "@/components/transaction/TransactionDeleteDialog.vue";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { formatCents } from "@/helpers/money";
 import {
   formatYearMonth,
@@ -59,6 +66,8 @@ const transactionToDelete = ref<Transaction | null>(null);
 const isDeleting = ref(false);
 
 const currentFilter = ref<"all" | "income" | "expense">("all");
+// "all": sem filtro; "none": sem cartão; senão, id do cartão.
+const cardFilter = ref<string>("all");
 
 const period = ref<YearMonth>(yearMonthOf(new Date()));
 const periodLabel = computed(() => formatYearMonth(period.value));
@@ -69,12 +78,17 @@ const monthOccurrences = computed(() =>
   occurrencesInMonth(occurrences.value, period.value)
 );
 
-const filteredOccurrences = computed(() => {
-  if (currentFilter.value === "all") return monthOccurrences.value;
-  return monthOccurrences.value.filter(
-    (o) => o.transaction.type === currentFilter.value
-  );
-});
+const filteredOccurrences = computed(() =>
+  monthOccurrences.value.filter(
+    (o) =>
+      (currentFilter.value === "all" ||
+        o.transaction.type === currentFilter.value) &&
+      (cardFilter.value === "all" ||
+        (cardFilter.value === "none"
+          ? o.transaction.payment_method !== "credit_card"
+          : o.transaction.credit_card_id === cardFilter.value))
+  )
+);
 
 const totalIncome = computed(() =>
   monthOccurrences.value
@@ -295,11 +309,29 @@ const confirmDelete = async (scope: DeleteScope) => {
           </div>
 
           <Tabs v-else v-model="currentFilter" class="space-y-4">
-            <TabsList>
-              <TabsTrigger value="all">Todos</TabsTrigger>
-              <TabsTrigger value="income">Receitas</TabsTrigger>
-              <TabsTrigger value="expense">Despesas</TabsTrigger>
-            </TabsList>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <TabsList>
+                <TabsTrigger value="all">Todos</TabsTrigger>
+                <TabsTrigger value="income">Receitas</TabsTrigger>
+                <TabsTrigger value="expense">Despesas</TabsTrigger>
+              </TabsList>
+              <Select v-model="cardFilter">
+                <SelectTrigger class="w-56">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos os pagamentos</SelectItem>
+                  <SelectItem value="none">Sem cartão</SelectItem>
+                  <SelectItem
+                    v-for="card in creditCards"
+                    :key="card.id"
+                    :value="card.id"
+                  >
+                    {{ card.name }}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             <TransactionTable
               :occurrences="filteredOccurrences"
               :categories="categories"
