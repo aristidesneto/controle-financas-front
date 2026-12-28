@@ -39,6 +39,13 @@ const categoryName = computed(
 
 const statusLabel = (paidDate: string | null | undefined) =>
   paidDate ? `Paga em ${formatDate(paidDate)}` : "Em aberto";
+
+const paymentStatus = computed(() => {
+  const installments = props.transaction?.installments ?? [];
+  if (installments.length <= 1) return statusLabel(installments[0]?.paid_date);
+  const paid = installments.filter((i) => i.paid_date).length;
+  return `${paid} de ${installments.length} parcelas pagas`;
+});
 </script>
 
 <template>
@@ -65,7 +72,7 @@ const statusLabel = (paidDate: string | null | undefined) =>
           </div>
           <div>
             <dt class="text-muted-foreground">Situação</dt>
-            <dd>{{ statusLabel(transaction.paid) }}</dd>
+            <dd>{{ paymentStatus }}</dd>
           </div>
           <div>
             <dt class="text-muted-foreground">Data do lançamento</dt>
@@ -85,7 +92,7 @@ const statusLabel = (paidDate: string | null | undefined) =>
           </div>
         </dl>
 
-        <section v-if="transaction.installments?.length" class="space-y-2">
+        <section v-if="(transaction.installment_count ?? 0) > 1" class="space-y-2">
           <h3 class="text-sm font-medium">
             Parcelas ({{ transaction.installments.length }})
           </h3>

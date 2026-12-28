@@ -42,7 +42,11 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: "close"): void;
-  (e: "save", data: TransactionFormData): void;
+  (
+    e: "save",
+    data: TransactionFormData,
+    paidChange: { paidDate: string | null } | null
+  ): void;
 }>();
 
 const MAX_INSTALLMENTS = 360;
@@ -64,6 +68,8 @@ const installmentCount = ref(2);
 const isRecurring = ref(false);
 const frequency = ref<RecurrenceFrequency>("monthly");
 const recurrenceEnd = ref("");
+const isPaid = ref(false);
+const paidDate = ref(today());
 
 const paymentOptions = Object.entries(paymentMethodLabels) as [
   PaymentMethod,
@@ -86,6 +92,14 @@ const isCreditCard = computed(() => paymentMethod.value === "credit_card");
 // Lançamento existente mantém a recorrência: o servidor não aceita mudar is_recurring na edição.
 const isEditing = computed(() => !!props.transaction);
 
+// Pagamento à vista é uma parcela só, gravada pelo PATCH da parcela 1. Parcelado tem status por parcela, fora deste formulário.
+const paymentStatusAvailable = computed(
+  () => !(isInstallment.value && installmentsAllowed.value)
+);
+const originalPaid = computed(
+  () => props.transaction?.installments[0]?.paid_date?.slice(0, 10) ?? null
+);
+
 const errorFor = (field: string) => props.serverErrors[field];
 
 function resetForm() {
@@ -106,6 +120,8 @@ function resetForm() {
   isRecurring.value = t?.is_recurring ?? false;
   frequency.value = "monthly";
   recurrenceEnd.value = t?.recurrence_end?.slice(0, 10) ?? "";
+  isPaid.value = originalPaid.value !== null;
+  paidDate.value = originalPaid.value ?? today();
 }
 
 watch(
@@ -143,6 +159,13 @@ const handleSubmit = () => {
   creditCardMissing.value = isCreditCard.value && !creditCardId.value;
   if (creditCardMissing.value) return;
 
+  // Pagamento é gravado na parcela (PATCH), não no PUT do lançamento.
+  const newPaid = isPaid.value ? paidDate.value : null;
+  const paidChange =
+    paymentStatusAvailable.value && newPaid !== originalPaid.value
+      ? { paidDate: newPaid }
+      : null;
+
   emit("save", {
     category_id: categoryId.value,
     type: type.value,
@@ -166,7 +189,7 @@ const handleSubmit = () => {
           ...(invoiceMonth.value ? { invoice_month: invoiceMonth.value } : {}),
         }
       : { due_date: dueDate.value }),
-  });
+  }, paidChange);
 };
 </script>
 
@@ -368,6 +391,40 @@ const handleSubmit = () => {
               </p>
             </div>
           </section>
+
+          <section v-if="paymentStatusAvailable" class="grid gap-3">
+            <label
+              for="paid"
+              class="flex min-h-11 items-center gap-3 text-sm font-medium"
+            >
+              <input
+                id="paid"
+                v-model="isPaid"
+                type="checkbox"
+                class="size-5"
+              />
+              Pago
+            </label>
+            <p v-if="isCreditCard" class="text-sm text-muted-foreground">
+              Com cartão, marcar como pago vale para a fatura inteira.
+            </p>
+            <div v-if="isPaid" class="grid gap-2 sm:max-w-[50%]">
+              <Label for="paid_date">Data do pagamento</Label>
+              <Input
+                id="paid_date"
+                v-model="paidDate"
+                type="date"
+                required
+                class="h-11"
+              />
+            </div>
+          </section>
+          <p
+            v-else-if="isEditing"
+            class="text-sm text-muted-foreground"
+          >
+            Lançamento parcelado: o status de pagamento não é editado aqui.
+          </p>
 
           <section class="grid gap-3">
             <label

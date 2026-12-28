@@ -64,6 +64,19 @@ export class TransactionService {
     return data.data;
   }
 
+  /** Marca (`paidDate` YYYY-MM-DD) ou desmarca (`null`) a parcela. Em cartão, vale para a fatura inteira. */
+  static async setInstallmentPaid(
+    id: string,
+    number: number,
+    paidDate: string | null
+  ): Promise<Transaction> {
+    const { data } = await api.patch<ApiResponse<Transaction>>(
+      `${this.endpoint}/${id}/installments/${number}`,
+      { paid_date: paidDate ? toApiDate(paidDate) : null }
+    );
+    return data.data;
+  }
+
   static async delete(id: string, scope: DeleteScope = "one"): Promise<void> {
     await api.delete(`${this.endpoint}/${id}`, { params: { scope } });
   }

@@ -80,7 +80,7 @@ const sortedOccurrences = computed(() =>
           <TableCell>
             {{ occurrence.transaction.description }}
             <span
-              v-if="occurrence.installment"
+              v-if="(occurrence.transaction.installment_count ?? 0) > 1"
               class="ml-1 text-xs text-muted-foreground"
             >
               {{ occurrence.installment.number }}/{{

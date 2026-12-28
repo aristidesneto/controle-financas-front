@@ -167,14 +167,24 @@ const handleEditTransaction = (transaction: Transaction) => {
   showForm.value = true;
 };
 
-const handleSaveTransaction = async (data: TransactionFormData) => {
+const handleSaveTransaction = async (
+  data: TransactionFormData,
+  paidChange: { paidDate: string | null } | null
+) => {
   try {
     isSaving.value = true;
     formErrors.value = {};
     if (selectedTransaction.value) {
-      await TransactionService.update(selectedTransaction.value.id, data);
+      const id = selectedTransaction.value.id;
+      await TransactionService.update(id, data);
+      if (paidChange) {
+        await TransactionService.setInstallmentPaid(id, 1, paidChange.paidDate);
+      }
     } else {
-      await TransactionService.create(data);
+      const created = await TransactionService.create(data);
+      if (paidChange) {
+        await TransactionService.setInstallmentPaid(created.id, 1, paidChange.paidDate);
+      }
     }
     showForm.value = false;
     await loadTransactions();

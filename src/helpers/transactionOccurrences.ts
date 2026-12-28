@@ -3,13 +3,12 @@ import { toMonthKey, type YearMonth } from "@/helpers/month";
 
 /**
  * Uma ocorrência de um lançamento no calendário: o pagamento único ou uma parcela.
- * `date` (YYYY-MM-DD) define o mês da ocorrência: vencimento da parcela ou, à vista,
- * `transaction_date`, a mesma regra do servidor.
+ * `date` (YYYY-MM-DD) define o mês da ocorrência: fatura (cartão) ou vencimento da parcela, a mesma regra do servidor.
  */
 export interface TransactionOccurrence {
   key: string;
   transaction: Transaction;
-  installment: Installment | null;
+  installment: Installment;
   date: string;
   dueDate: string;
   amountCents: number;
@@ -17,32 +16,19 @@ export interface TransactionOccurrence {
 
 export type OccurrenceStatus = "pago" | "vencido" | "aberto";
 
-/** Lançamento parcelado gera uma ocorrência por parcela; os demais geram uma. */
+/** Toda ocorrência vem de uma parcela; o servidor sempre cria ao menos a parcela 1. */
 export const expandOccurrences = (
   transactions: Transaction[]
 ): TransactionOccurrence[] =>
   transactions.flatMap((transaction): TransactionOccurrence[] => {
-    if (!transaction.installments?.length) {
-      return [
-        {
-          key: transaction.id,
-          transaction,
-          installment: null,
-          // Cartão entra na fatura: o servidor já calcula due_date no mês da fatura.
-          date: (transaction.payment_method === "credit_card"
-            ? transaction.due_date
-            : transaction.transaction_date
-          ).slice(0, 10),
-          dueDate: transaction.due_date.slice(0, 10),
-          amountCents: transaction.amount_cents,
-        },
-      ];
-    }
     return transaction.installments.map((installment) => ({
       key: `${transaction.id}-${installment.number}`,
       transaction,
       installment,
-      date: installment.due_date.slice(0, 10),
+      // Cartão: o mês da ocorrência é o da fatura, como no servidor.
+      date: installment.invoice_month
+        ? `${installment.invoice_month}-01`
+        : installment.due_date.slice(0, 10),
       dueDate: installment.due_date.slice(0, 10),
       amountCents: installment.amount_cents,
     }));
@@ -53,10 +39,7 @@ export const occurrenceStatus = (
   occurrence: TransactionOccurrence,
   today: string
 ): OccurrenceStatus => {
-  const paidDate = occurrence.installment
-    ? occurrence.installment.paid_date
-    : occurrence.transaction.paid;
-  if (paidDate) return "pago";
+  if (occurrence.installment.paid_date) return "pago";
   return occurrence.dueDate < today ? "vencido" : "aberto";
 };
 

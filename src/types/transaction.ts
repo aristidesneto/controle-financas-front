@@ -42,9 +42,9 @@ export interface Transaction {
   invoice_month?: string | null;
   transaction_date: string;
   due_date: string;
-  paid?: string | null;
   installment_count?: number;
-  installments?: Installment[];
+  /** Sempre presente: à vista tem uma parcela (número 1). */
+  installments: Installment[];
   is_recurring: boolean;
   /** Data limite da série (inclusive). Nulo ou ausente sem término ou sem recorrência. */
   recurrence_end?: string | null;
