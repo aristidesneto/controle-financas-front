@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed } from "vue";
 import type { Transaction } from "@/types/transaction";
 import type { Category } from "@/types/category";
 import {
@@ -48,9 +47,6 @@ const statusClasses: Record<OccurrenceStatus, string> = {
   aberto: "text-muted-foreground",
 };
 
-const sortedOccurrences = computed(() =>
-  [...props.occurrences].sort((a, b) => b.dueDate.localeCompare(a.dueDate))
-);
 </script>
 
 <template>
@@ -67,13 +63,13 @@ const sortedOccurrences = computed(() =>
         </TableRow>
       </TableHeader>
       <TableBody>
-        <TableRow v-if="sortedOccurrences.length === 0">
+        <TableRow v-if="occurrences.length === 0">
           <TableCell colspan="6" class="text-center text-muted-foreground">
-            Nenhum lançamento neste mês.
+            Nenhum lançamento encontrado.
           </TableCell>
         </TableRow>
         <TableRow
-          v-for="occurrence in sortedOccurrences"
+          v-for="occurrence in occurrences"
           :key="occurrence.key"
         >
           <TableCell>{{ formatDate(occurrence.dueDate) }}</TableCell>

@@ -12,6 +12,8 @@ import TransactionTable from "@/components/transaction/TransactionTable.vue";
 import TransactionDetailsDialog from "@/components/transaction/TransactionDetailsDialog.vue";
 import TransactionDeleteDialog from "@/components/transaction/TransactionDeleteDialog.vue";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
@@ -30,7 +32,9 @@ import {
 } from "@/helpers/month";
 import {
   expandOccurrences,
+  occurrenceStatus,
   occurrencesInMonth,
+  toIsoDate,
 } from "@/helpers/transactionOccurrences";
 import { ChevronLeft, ChevronRight } from "lucide-vue-next";
 import CardComponent from "@/components/cards/CardComponent.vue";
@@ -68,6 +72,14 @@ const isDeleting = ref(false);
 const currentFilter = ref<"all" | "income" | "expense">("all");
 // "all": sem filtro; "none": sem cartão; senão, id do cartão.
 const cardFilter = ref<string>("all");
+const searchName = ref("");
+// "all": sem filtro; senão, id da categoria.
+const categoryFilter = ref<string>("all");
+// "all": sem filtro; senão, "pago", "vencido" ou "aberto".
+const statusFilter = ref<string>("all");
+
+const PAGE_SIZE = 10;
+const page = ref(1);
 
 const period = ref<YearMonth>(yearMonthOf(new Date()));
 const periodLabel = computed(() => formatYearMonth(period.value));
@@ -78,17 +90,50 @@ const monthOccurrences = computed(() =>
   occurrencesInMonth(occurrences.value, period.value)
 );
 
-const filteredOccurrences = computed(() =>
-  monthOccurrences.value.filter(
-    (o) =>
-      (currentFilter.value === "all" ||
-        o.transaction.type === currentFilter.value) &&
-      (cardFilter.value === "all" ||
-        (cardFilter.value === "none"
-          ? o.transaction.payment_method !== "credit_card"
-          : o.transaction.credit_card_id === cardFilter.value))
-  )
+const today = toIsoDate(new Date());
+
+const normalizeText = (text: string) =>
+  text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+const filteredOccurrences = computed(() => {
+  const term = normalizeText(searchName.value.trim());
+  return monthOccurrences.value
+    .filter(
+      (o) =>
+        (currentFilter.value === "all" ||
+          o.transaction.type === currentFilter.value) &&
+        (cardFilter.value === "all" ||
+          (cardFilter.value === "none"
+            ? o.transaction.payment_method !== "credit_card"
+            : o.transaction.credit_card_id === cardFilter.value)) &&
+        (categoryFilter.value === "all" ||
+          o.transaction.category_id === categoryFilter.value) &&
+        (statusFilter.value === "all" ||
+          occurrenceStatus(o, today) === statusFilter.value) &&
+        (term === "" ||
+          normalizeText(o.transaction.description).includes(term))
+    )
+    .sort((a, b) => b.dueDate.localeCompare(a.dueDate));
+});
+
+const totalPages = computed(() =>
+  Math.max(1, Math.ceil(filteredOccurrences.value.length / PAGE_SIZE))
 );
+// Página atual limitada ao total: some a última página ao excluir o único item dela.
+const currentPage = computed(() => Math.min(page.value, totalPages.value));
+
+const pagedOccurrences = computed(() => {
+  const start = (currentPage.value - 1) * PAGE_SIZE;
+  return filteredOccurrences.value.slice(start, start + PAGE_SIZE);
+});
+
+const goToPreviousPage = () => {
+  page.value = currentPage.value - 1;
+};
+
+const goToNextPage = () => {
+  page.value = currentPage.value + 1;
+};
 
 const totalIncome = computed(() =>
   monthOccurrences.value
@@ -191,6 +236,12 @@ const loadData = () =>
 
 onMounted(loadData);
 watch(period, () => loadTransactions());
+watch(
+  [period, currentFilter, cardFilter, categoryFilter, statusFilter, searchName],
+  () => {
+    page.value = 1;
+  }
+);
 
 const handleNewTransaction = () => {
   selectedTransaction.value = undefined;
@@ -332,13 +383,79 @@ const confirmDelete = async (scope: DeleteScope) => {
                 </SelectContent>
               </Select>
             </div>
+            <div class="grid grid-cols-1 gap-2 md:grid-cols-3">
+              <div class="space-y-1">
+                <Label for="transaction-search">Nome</Label>
+                <Input
+                  id="transaction-search"
+                  v-model="searchName"
+                  placeholder="Buscar lançamento"
+                />
+              </div>
+              <div class="space-y-1">
+                <Label for="transaction-category">Categoria</Label>
+                <Select v-model="categoryFilter">
+                  <SelectTrigger id="transaction-category" class="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todas as categorias</SelectItem>
+                    <SelectItem
+                      v-for="category in categories"
+                      :key="category.id"
+                      :value="category.id"
+                    >
+                      {{ category.name }}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div class="space-y-1">
+                <Label for="transaction-status">Status</Label>
+                <Select v-model="statusFilter">
+                  <SelectTrigger id="transaction-status" class="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todos os status</SelectItem>
+                    <SelectItem value="pago">Pago</SelectItem>
+                    <SelectItem value="vencido">Vencido</SelectItem>
+                    <SelectItem value="aberto">Aberto</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
             <TransactionTable
-              :occurrences="filteredOccurrences"
+              :occurrences="pagedOccurrences"
               :categories="categories"
               @details="handleViewDetails"
               @edit="handleEditTransaction"
               @delete="handleDeleteTransaction"
             />
+            <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span class="text-muted-foreground">
+                {{ filteredOccurrences.length }} lançamento(s) · Página
+                {{ currentPage }} de {{ totalPages }}
+              </span>
+              <div class="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  :disabled="currentPage <= 1"
+                  @click="goToPreviousPage"
+                >
+                  Anterior
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  :disabled="currentPage >= totalPages"
+                  @click="goToNextPage"
+                >
+                  Próxima
+                </Button>
+              </div>
+            </div>
           </Tabs>
         </template>
       </CardComponent>
