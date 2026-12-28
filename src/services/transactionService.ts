@@ -1,6 +1,7 @@
 import axios from "axios";
 import type { ApiResponse, FieldError } from "@/types/api";
 import type {
+  DeleteScope,
   Transaction,
   TransactionFormData,
   TransactionTypeFilter,
@@ -10,10 +11,15 @@ import api from "@/lib/axios";
 /** Datas viajam como RFC3339 em meio-dia UTC, para não mudar de dia entre fusos. */
 const toApiDate = (date: string) => `${date}T12:00:00Z`;
 
-const toPayload = ({ due_date, ...data }: TransactionFormData) => ({
+const toPayload = ({
+  due_date,
+  recurrence_end,
+  ...data
+}: TransactionFormData) => ({
   ...data,
   transaction_date: toApiDate(data.transaction_date),
   ...(due_date ? { due_date: toApiDate(due_date) } : {}),
+  ...(recurrence_end ? { recurrence_end: toApiDate(recurrence_end) } : {}),
 });
 
 /** Extrai os erros por campo de uma resposta 422 do backend. */
@@ -58,7 +64,7 @@ export class TransactionService {
     return data.data;
   }
 
-  static async delete(id: string): Promise<void> {
-    await api.delete(`${this.endpoint}/${id}`);
+  static async delete(id: string, scope: DeleteScope = "one"): Promise<void> {
+    await api.delete(`${this.endpoint}/${id}`, { params: { scope } });
   }
 }

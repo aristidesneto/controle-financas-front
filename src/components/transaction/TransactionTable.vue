@@ -87,6 +87,12 @@ const sortedOccurrences = computed(() =>
                 occurrence.transaction.installment_count
               }}
             </span>
+            <span
+              v-if="occurrence.transaction.is_recurring"
+              class="ml-1 text-xs text-muted-foreground"
+            >
+              Recorrente
+            </span>
           </TableCell>
           <TableCell>{{
             categoryName(occurrence.transaction.category_id)

@@ -4,11 +4,15 @@ import type { Category } from "@/types/category";
 import type { CreditCard } from "@/types/creditCard";
 import type {
   PaymentMethod,
+  RecurrenceFrequency,
   Transaction,
   TransactionFormData,
   TransactionType,
 } from "@/types/transaction";
-import { paymentMethodLabels } from "@/types/transaction";
+import {
+  paymentMethodLabels,
+  recurrenceFrequencyLabels,
+} from "@/types/transaction";
 import {
   Dialog,
   DialogContent,
@@ -57,9 +61,17 @@ const transactionDate = ref(today());
 const dueDate = ref(today());
 const isInstallment = ref(false);
 const installmentCount = ref(2);
+const isRecurring = ref(false);
+const frequency = ref<RecurrenceFrequency>("monthly");
+const recurrenceEnd = ref("");
 
 const paymentOptions = Object.entries(paymentMethodLabels) as [
   PaymentMethod,
+  string,
+][];
+
+const frequencyOptions = Object.entries(recurrenceFrequencyLabels) as [
+  RecurrenceFrequency,
   string,
 ][];
 
@@ -70,6 +82,9 @@ const availableCategories = computed(() =>
 const installmentsAllowed = computed(() => paymentMethod.value !== "cash");
 
 const isCreditCard = computed(() => paymentMethod.value === "credit_card");
+
+// Lançamento existente mantém a recorrência: o servidor não aceita mudar is_recurring na edição.
+const isEditing = computed(() => !!props.transaction);
 
 const errorFor = (field: string) => props.serverErrors[field];
 
@@ -88,6 +103,9 @@ function resetForm() {
   dueDate.value = t?.due_date.slice(0, 10) ?? transactionDate.value;
   isInstallment.value = (t?.installment_count ?? 0) > 1;
   installmentCount.value = isInstallment.value ? t!.installment_count! : 2;
+  isRecurring.value = t?.is_recurring ?? false;
+  frequency.value = "monthly";
+  recurrenceEnd.value = t?.recurrence_end?.slice(0, 10) ?? "";
 }
 
 watch(
@@ -102,6 +120,13 @@ watch(type, () => {
   if (!availableCategories.value.some((c) => c.id === categoryId.value)) {
     categoryId.value = "";
   }
+});
+
+// Recorrência na criação não aceita parcelas nem fatura informada; o servidor calcula cada ocorrência.
+watch(isRecurring, (recurring) => {
+  if (!recurring || isEditing.value) return;
+  isInstallment.value = false;
+  invoiceMonth.value = "";
 });
 
 // Pagamento em dinheiro não aceita parcelas.
@@ -130,6 +155,10 @@ const handleSubmit = () => {
       isInstallment.value && installmentsAllowed.value
         ? Number(installmentCount.value)
         : 0,
+    is_recurring: isRecurring.value,
+    ...(isRecurring.value && recurrenceEnd.value
+      ? { recurrence_end: recurrenceEnd.value }
+      : {}),
     // Com cartão, o servidor calcula vencimento e fatura; as chaves são omitidas nas demais formas.
     ...(isCreditCard.value
       ? {
@@ -293,7 +322,10 @@ const handleSubmit = () => {
               </p>
             </div>
 
-            <div class="grid gap-2">
+            <div
+              v-if="!isRecurring || isEditing"
+              class="grid gap-2"
+            >
               <Label for="invoice_month">Fatura (mês/ano)</Label>
               <Input
                 id="invoice_month"
@@ -347,7 +379,7 @@ const handleSubmit = () => {
                 v-model="isInstallment"
                 type="checkbox"
                 class="size-5"
-                :disabled="!installmentsAllowed"
+                :disabled="!installmentsAllowed || isRecurring"
               />
               Parcelado
             </label>
@@ -368,6 +400,64 @@ const handleSubmit = () => {
             </div>
             <p v-if="errorFor('installment_count')" class="text-sm text-red-500">
               {{ errorFor("installment_count") }}
+            </p>
+          </section>
+
+          <section class="grid gap-3">
+            <label
+              for="is_recurring"
+              class="flex min-h-11 items-center gap-3 text-sm font-medium"
+            >
+              <input
+                id="is_recurring"
+                v-model="isRecurring"
+                type="checkbox"
+                class="size-5"
+                :disabled="isEditing"
+              />
+              Recorrente
+            </label>
+            <div v-if="isRecurring" class="grid gap-4 sm:grid-cols-2">
+              <div v-if="!isEditing" class="grid gap-2">
+                <Label for="frequency">Frequência</Label>
+                <Select v-model="frequency">
+                  <SelectTrigger id="frequency" class="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem
+                      v-for="[value, label] in frequencyOptions"
+                      :key="value"
+                      :value="value"
+                    >
+                      {{ label }}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div class="grid gap-2">
+                <Label for="recurrence_end">Término (opcional)</Label>
+                <Input
+                  id="recurrence_end"
+                  v-model="recurrenceEnd"
+                  type="date"
+                  :min="transactionDate"
+                  :disabled="isEditing"
+                  class="h-11"
+                />
+                <p
+                  v-if="errorFor('recurrence_end')"
+                  class="text-sm text-red-500"
+                >
+                  {{ errorFor("recurrence_end") }}
+                </p>
+              </div>
+            </div>
+            <p v-if="isRecurring && isEditing" class="text-sm text-muted-foreground">
+              Edição altera só esta ocorrência; frequência e término são fixados na criação.
+            </p>
+            <p v-else-if="isRecurring" class="text-sm text-muted-foreground">
+              Sem término, a série tem 60 ocorrências.
             </p>
           </section>
 

@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import type { Category } from "@/types/category";
-import type { Transaction, TransactionFormData } from "@/types/transaction";
+import type {
+  DeleteScope,
+  Transaction,
+  TransactionFormData,
+} from "@/types/transaction";
 import type { CreditCard } from "@/types/creditCard";
 import TransactionForm from "@/components/transaction/TransactionForm.vue";
 import TransactionTable from "@/components/transaction/TransactionTable.vue";
 import TransactionDetailsDialog from "@/components/transaction/TransactionDetailsDialog.vue";
-import CategoryDeleteDialog from "@/components/category/CategoryDeleteDialog.vue";
+import TransactionDeleteDialog from "@/components/transaction/TransactionDeleteDialog.vue";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCents } from "@/helpers/money";
@@ -193,13 +197,13 @@ const handleDeleteTransaction = (transaction: Transaction) => {
   showConfirmDelete.value = true;
 };
 
-const confirmDelete = async () => {
+const confirmDelete = async (scope: DeleteScope) => {
   if (!transactionToDelete.value) return;
 
   try {
     isDeleting.value = true;
     transactionsError.value = null;
-    await TransactionService.delete(transactionToDelete.value.id);
+    await TransactionService.delete(transactionToDelete.value.id, scope);
     showConfirmDelete.value = false;
     await loadTransactions();
   } catch (err) {
@@ -305,13 +309,13 @@ const confirmDelete = async () => {
       @close="showDetails = false"
     />
 
-    <CategoryDeleteDialog
+    <TransactionDeleteDialog
       :is-open="showConfirmDelete"
-      title="Excluir Lançamento"
-      :description="`Tem certeza que deseja excluir o lançamento '${transactionToDelete?.description}'? Esta ação não pode ser desfeita.`"
+      :name="transactionToDelete?.description ?? ''"
+      :is-recurring="transactionToDelete?.is_recurring ?? false"
+      :is-loading="isDeleting"
       @close="showConfirmDelete = false"
       @confirm="confirmDelete"
-      :is-loading="isDeleting"
     />
   </div>
 </template>

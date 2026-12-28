@@ -45,6 +45,11 @@ export interface Transaction {
   paid?: string | null;
   installment_count?: number;
   installments?: Installment[];
+  is_recurring: boolean;
+  /** Data limite da série (inclusive). Nulo ou ausente sem término ou sem recorrência. */
+  recurrence_end?: string | null;
+  /** Série: ocorrências criadas juntas compartilham o mesmo id. Nulo sem recorrência. */
+  recurrence_id?: string | null;
   created_at: string;
   updated_at?: string | null;
 }
@@ -61,8 +66,21 @@ export interface TransactionFormData {
   /** Ausente com `credit_card`: o servidor calcula o vencimento a partir do cartão. */
   due_date?: string;
   installment_count: number;
+  is_recurring: boolean;
+  /** Data limite da série (YYYY-MM-DD). Omitido sem término. */
+  recurrence_end?: string;
   /** Enviado somente com `payment_method` `credit_card`; o backend rejeita nas demais formas. */
   credit_card_id?: string;
   /** Fatura (YYYY-MM) de vencimento. Opcional com `credit_card`; omitido, o servidor usa a data da compra. */
   invoice_month?: string;
 }
+
+/** Frequência da recorrência. A API só cria séries mensais. */
+export type RecurrenceFrequency = "monthly";
+
+export const recurrenceFrequencyLabels: Record<RecurrenceFrequency, string> = {
+  monthly: "Mensal",
+};
+
+/** Escopo da remoção: `one` só esta; `future` esta e as seguintes; `all` a série inteira. */
+export type DeleteScope = "one" | "future" | "all";
