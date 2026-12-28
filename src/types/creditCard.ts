@@ -52,6 +52,13 @@ export interface CreditCardInvoice extends CreditCardInvoiceHeader {
   };
 }
 
+export interface CreditCardFormData {
+  name: string;
+  closing_day: number;
+  due_day: number;
+  limit_cents: number | null;
+}
+
 export interface CreditCard {
   id: string;
   name: string;

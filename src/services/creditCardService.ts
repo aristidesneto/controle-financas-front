@@ -1,6 +1,7 @@
 import type { ApiResponse } from "@/types/api";
 import type {
   CreditCard,
+  CreditCardFormData,
   CreditCardSummary,
   CreditCardInvoice,
   CreditCardInvoiceHeader,
@@ -42,6 +43,23 @@ export class CreditCardService {
       { params: { month } }
     );
     return data.data;
+  }
+
+  static async create(card: CreditCardFormData): Promise<CreditCard> {
+    const { data } = await api.post<ApiResponse<CreditCard>>(this.endpoint, card);
+    return data.data;
+  }
+
+  static async update(id: string, card: CreditCardFormData): Promise<CreditCard> {
+    const { data } = await api.put<ApiResponse<CreditCard>>(
+      `${this.endpoint}/${id}`,
+      card
+    );
+    return data.data;
+  }
+
+  static async delete(id: string): Promise<void> {
+    await api.delete(`${this.endpoint}/${id}`);
   }
 
   /** Lista os cartões do usuário autenticado (até 100, ordenados por nome). */
