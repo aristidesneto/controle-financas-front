@@ -57,6 +57,7 @@ const router = createRouter({
           path: "",
           name: "login",
           component: () => import("../pages/LoginPage.vue"),
+          meta: { title: "Entrar" },
         },
       ],
     },
@@ -69,6 +70,10 @@ router.beforeEach(async (to) => {
     return { name: "login" };
   }
   if (to.name === "login" && getToken()) return { name: "dashboard" };
+});
+
+router.afterEach((to) => {
+  document.title = to.meta.title ? `${to.meta.title} | FControl` : "FControl";
 });
 
 export default router;
