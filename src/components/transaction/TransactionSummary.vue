@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { formatCents } from "@/helpers/money";
+import { balanceColorClass, formatCents } from "@/helpers/money";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Skeleton } from "../ui/skeleton";
 import {
@@ -20,12 +20,6 @@ const props = defineProps<{
 }>();
 
 const balanceCents = computed(() => props.incomeCents - props.expenseCents);
-
-const balanceClass = computed(() => {
-  if (balanceCents.value > 0) return "text-green-600";
-  if (balanceCents.value < 0) return "text-red-600";
-  return "text-foreground";
-});
 
 // Parte da receita comprometida com despesas. Sem receita, não há proporção a mostrar.
 const expenseShare = computed(() =>
@@ -63,7 +57,7 @@ const barWidth = computed(() => Math.min(sharePercent.value, 100));
         </p>
         <p
           class="mt-1 text-3xl font-semibold tabular-nums"
-          :class="balanceClass"
+          :class="balanceColorClass(balanceCents)"
         >
           {{ formatCents(balanceCents) }}
         </p>

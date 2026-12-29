@@ -6,6 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from "../ui/card";
+import { Skeleton } from "../ui/skeleton";
 
 const props = defineProps({
   title: {
@@ -24,6 +25,14 @@ const props = defineProps({
     type: String,
     default: "",
   },
+  contentClass: {
+    type: String,
+    default: "",
+  },
+  loading: {
+    type: Boolean,
+    default: false,
+  },
 });
 </script>
 
@@ -41,12 +50,18 @@ const props = defineProps({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div class="text-2xl font-medium">
-          {{ props.content }}
+        <div v-if="props.loading" class="space-y-2">
+          <Skeleton class="h-8 w-32" />
+          <Skeleton class="h-3 w-40" />
         </div>
-        <p class="text-xs text-muted-foreground">
-          {{ props.contentDescription }}
-        </p>
+        <template v-else>
+          <div class="text-2xl font-medium" :class="props.contentClass">
+            {{ props.content }}
+          </div>
+          <p class="text-xs text-muted-foreground">
+            {{ props.contentDescription }}
+          </p>
+        </template>
       </CardContent>
     </Card>
   </div>

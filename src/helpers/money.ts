@@ -58,3 +58,32 @@ export const formatDate = (dateString: string): string => {
   const [year, month, day] = dateString.slice(0, 10).split("-");
   return `${day}/${month}/${year}`;
 };
+
+/**
+ * Classe de cor do saldo: verde quando positivo, vermelho quando negativo, neutro quando zero.
+ * @param cents - Saldo em centavos
+ * @returns string - Classe Tailwind de cor do texto
+ */
+export const balanceColorClass = (cents: number): string => {
+  if (cents > 0) return "text-green-600";
+  if (cents < 0) return "text-red-600";
+  return "text-foreground";
+};
+
+/**
+ * Variação percentual entre dois valores.
+ * @returns number | null - `null` quando o valor anterior é zero (sem base de comparação)
+ */
+export const percentChange = (
+  current: number,
+  previous: number
+): number | null =>
+  previous === 0 ? null : ((current - previous) / previous) * 100;
+
+/** Ex.: 12.34 -> "+12,3%". */
+export const formatSignedPercent = (value: number): string =>
+  `${new Intl.NumberFormat("pt-BR", {
+    signDisplay: "exceptZero",
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(value)}%`;

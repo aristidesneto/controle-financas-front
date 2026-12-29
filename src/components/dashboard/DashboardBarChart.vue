@@ -7,25 +7,25 @@ import {
   CategoryScale,
   LinearScale,
   BarElement,
-  Title,
   Tooltip,
   Legend,
 } from "chart.js";
-import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "../ui/card";
+import { Skeleton } from "../ui/skeleton";
 import type { DashboardMonth } from "@/types/dashboard";
 
 const props = defineProps<{
   monthly: DashboardMonth[];
+  loading: boolean;
 }>();
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend
-);
+ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
 /** "2026-01" -> "Jan/2026" */
 const monthLabel = (key: string): string => {
@@ -39,6 +39,10 @@ const monthLabel = (key: string): string => {
   return `${short.charAt(0).toUpperCase()}${short.slice(1)}/${year}`;
 };
 
+const hasData = computed(() =>
+  props.monthly.some((item) => item.income_cents > 0 || item.expense_cents > 0)
+);
+
 const chartData = computed(() => ({
   labels: props.monthly.map((item) => monthLabel(item.month)),
   datasets: [
@@ -47,14 +51,12 @@ const chartData = computed(() => ({
       data: props.monthly.map((item) => item.income_cents / 100),
       borderColor: "rgb(34, 197, 94)",
       backgroundColor: getColorByName("green").background,
-      tension: 0.4,
     },
     {
       label: "Despesas",
       data: props.monthly.map((item) => item.expense_cents / 100),
       borderColor: "rgb(239, 68, 68)",
       backgroundColor: getColorByName("red").background,
-      tension: 0.4,
     },
   ],
 }));
@@ -74,11 +76,19 @@ const chartOptions = {
   <div class="col-span-2">
     <Card>
       <CardHeader>
-        <CardTitle>Visão Receitas x Despesas</CardTitle>
+        <CardTitle>Receitas x despesas</CardTitle>
+        <CardDescription>Últimos 12 meses</CardDescription>
       </CardHeader>
       <CardContent>
         <div class="min-h-[350px]">
-          <Bar :data="chartData" :options="chartOptions" />
+          <Skeleton v-if="loading" class="h-[350px] w-full" />
+          <p
+            v-else-if="!hasData"
+            class="text-sm text-muted-foreground"
+          >
+            Sem lançamentos nos últimos 12 meses.
+          </p>
+          <Bar v-else :data="chartData" :options="chartOptions" />
         </div>
       </CardContent>
     </Card>
