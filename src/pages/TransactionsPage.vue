@@ -22,7 +22,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatCents } from "@/helpers/money";
 import {
   formatYearMonth,
   shiftYearMonth,
@@ -38,7 +37,7 @@ import {
 } from "@/helpers/transactionOccurrences";
 import { ChevronLeft, ChevronRight } from "lucide-vue-next";
 import CardComponent from "@/components/cards/CardComponent.vue";
-import CardResume from "@/components/cards/CardResume.vue";
+import TransactionSummary from "@/components/transaction/TransactionSummary.vue";
 import { CategoryService } from "@/services/categoryService";
 import { CreditCardService } from "@/services/creditCardService";
 import {
@@ -49,7 +48,8 @@ import {
 const transactions = ref<Transaction[]>([]);
 const categories = ref<Category[]>([]);
 const creditCards = ref<CreditCard[]>([]);
-const isLoading = ref(false);
+// Começa carregando: evita renderizar totais zerados antes da primeira resposta.
+const isLoading = ref(true);
 const transactionsError = ref<string | null>(null);
 const categoriesError = ref<string | null>(null);
 const creditCardsError = ref<string | null>(null);
@@ -147,7 +147,24 @@ const totalExpense = computed(() =>
     .reduce((sum, o) => sum + o.amountCents, 0)
 );
 
-const balance = computed(() => totalIncome.value - totalExpense.value);
+const pendingExpense = computed(() =>
+  monthOccurrences.value
+    .filter(
+      (o) =>
+        o.transaction.type === "expense" &&
+        occurrenceStatus(o, today) !== "pago"
+    )
+    .reduce((sum, o) => sum + o.amountCents, 0)
+);
+
+const overdueExpenseCount = computed(
+  () =>
+    monthOccurrences.value.filter(
+      (o) =>
+        o.transaction.type === "expense" &&
+        occurrenceStatus(o, today) === "vencido"
+    ).length
+);
 
 const showDetails = ref(false);
 const detailsTransaction = ref<Transaction | null>(null);
@@ -460,16 +477,15 @@ const confirmDelete = async (scope: DeleteScope) => {
         </template>
       </CardComponent>
 
-      <div class="col-span-1 space-y-4">
-        <CardResume
-          title="Total Receita"
-          :content="formatCents(totalIncome)"
+      <div class="col-span-1">
+        <TransactionSummary
+          v-if="!transactionsError"
+          :loading="isLoading"
+          :income-cents="totalIncome"
+          :expense-cents="totalExpense"
+          :pending-expense-cents="pendingExpense"
+          :overdue-expense-count="overdueExpenseCount"
         />
-        <CardResume
-          title="Total Despesas"
-          :content="formatCents(totalExpense)"
-        />
-        <CardResume title="Saldo" :content="formatCents(balance)" />
       </div>
     </div>
 
