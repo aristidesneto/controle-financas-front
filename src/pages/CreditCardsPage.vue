@@ -329,7 +329,10 @@ async function deleteCard() {
           class="block rounded-t-lg p-4 hover:bg-muted/50"
         >
         <div class="flex items-center justify-between gap-2">
-          <h4 class="font-semibold">{{ summary.name }}</h4>
+          <h4 class="font-semibold">
+            {{ summary.name }}
+            <span v-if="summary.last_four" class="text-sm font-normal text-muted-foreground">final {{ summary.last_four }}</span>
+          </h4>
           <span class="text-xs text-muted-foreground">
             Fecha {{ formatDate(summary.closing_date) }} · vence {{ formatDate(summary.due_date) }}
           </span>

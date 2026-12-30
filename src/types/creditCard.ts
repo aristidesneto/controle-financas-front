@@ -1,4 +1,4 @@
-import type { Transaction } from "@/types/transaction";
+import type { Transaction, TransactionType } from "@/types/transaction";
 
 export type InvoiceStatus = "empty" | "unpaid" | "partial" | "paid";
 
@@ -27,6 +27,8 @@ export interface CreditCardImportResult {
 export interface CreditCardSummary {
   credit_card_id: string;
   name: string;
+  /** Últimos 4 dígitos do cartão; `null` quando não informado. */
+  last_four?: string | null;
   closing_day: number;
   due_day: number;
   limit_cents: number | null;
@@ -56,6 +58,7 @@ export interface CreditCardInvoiceHeader {
 }
 
 export interface CreditCardInvoiceItem {
+  type: TransactionType;
   transaction_id: string;
   description: string;
   category_id: string;
@@ -78,6 +81,7 @@ export interface CreditCardInvoice extends CreditCardInvoiceHeader {
 
 export interface CreditCardFormData {
   name: string;
+  last_four: string | null;
   closing_day: number;
   due_day: number;
   limit_cents: number | null;
@@ -86,6 +90,8 @@ export interface CreditCardFormData {
 export interface CreditCard {
   id: string;
   name: string;
+  /** Últimos 4 dígitos do cartão; `null` quando não informado. */
+  last_four?: string | null;
   closing_day: number;
   due_day: number;
   /** Limite em centavos; `null` quando não informado. */

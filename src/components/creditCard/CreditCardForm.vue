@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 
 const props = defineProps<{
   isOpen: boolean;
-  card?: Pick<CreditCard, "name" | "closing_day" | "due_day" | "limit_cents">;
+  card?: Pick<CreditCard, "name" | "last_four" | "closing_day" | "due_day" | "limit_cents">;
   isSaving?: boolean;
   error?: string | null;
 }>();
@@ -60,6 +60,11 @@ const { handleSubmit, errors, defineField, resetForm } = useForm({
       "Nome deve ter no máximo 60 caracteres",
       (value) => !value || Array.from(value).length <= 60,
     ),
+    lastFour: yup.string().trim().defined().test(
+      "valid-last-four",
+      "Informe exatamente 4 dígitos ou deixe vazio",
+      (value) => !value || /^\d{4}$/.test(value),
+    ),
     closingDay: daySchema("Dia de fechamento"),
     dueDay: daySchema("Dia de vencimento"),
     limit: yup.string().defined().test(
@@ -68,10 +73,11 @@ const { handleSubmit, errors, defineField, resetForm } = useForm({
       (value) => parseLimit(value) !== undefined,
     ),
   }),
-  initialValues: { name: "", closingDay: "", dueDay: "", limit: "" },
+  initialValues: { name: "", lastFour: "", closingDay: "", dueDay: "", limit: "" },
 });
 
 const [name, nameAttrs] = defineField("name");
+const [lastFour, lastFourAttrs] = defineField("lastFour");
 const [closingDay, closingDayAttrs] = defineField("closingDay");
 const [dueDay, dueDayAttrs] = defineField("dueDay");
 const [limit, limitAttrs] = defineField("limit");
@@ -83,6 +89,7 @@ watch(
     resetForm({
       values: {
         name: card?.name ?? "",
+        lastFour: card?.last_four ?? "",
         closingDay: card ? String(card.closing_day) : "",
         dueDay: card ? String(card.due_day) : "",
         limit: formatLimit(card?.limit_cents),
@@ -111,6 +118,7 @@ const onSubmit = handleSubmit((values) => {
 
   emit("save", {
     name: values.name,
+    last_four: values.lastFour || null,
     closing_day: Number(values.closingDay),
     due_day: Number(values.dueDay),
     limit_cents: limitCents,
@@ -144,6 +152,24 @@ const onSubmit = handleSubmit((values) => {
               :aria-describedby="errors.name ? `${id}-name-error` : undefined"
             />
             <p v-if="errors.name" :id="`${id}-name-error`" class="text-sm text-destructive">{{ errors.name }}</p>
+          </div>
+
+          <div class="grid gap-2">
+            <Label :for="`${id}-last-four`">Últimos 4 dígitos (opcional)</Label>
+            <Input
+              :id="`${id}-last-four`"
+              v-model="lastFour"
+              v-bind="lastFourAttrs"
+              class="h-11"
+              inputmode="numeric"
+              maxlength="4"
+              placeholder="0000"
+              :aria-invalid="!!errors.lastFour"
+            />
+            <p v-if="errors.lastFour" :id="`${id}-last-four-error`" class="text-sm text-destructive">{{ errors.lastFour }}</p>
+            <p v-else :id="`${id}-last-four-hint`" class="text-sm text-muted-foreground">
+              Usado para diferenciar cartões com o mesmo nome.
+            </p>
           </div>
 
           <div class="grid gap-4 sm:grid-cols-2">
