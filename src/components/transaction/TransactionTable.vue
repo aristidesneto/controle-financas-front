@@ -9,6 +9,7 @@ import {
 } from "@/helpers/transactionOccurrences";
 import { formatCents } from "@/helpers/money";
 import { formatDate } from "@/helpers/money";
+import { canRefundTransaction } from "@/helpers/transactionRefund";
 import {
   Table,
   TableBody,
@@ -31,6 +32,7 @@ const emit = defineEmits<{
   (e: "details", transaction: Transaction): void;
   (e: "edit", transaction: Transaction): void;
   (e: "delete", transaction: Transaction): void;
+  (e: "refund", transaction: Transaction): void;
 }>();
 
 const today = toIsoDate(new Date());
@@ -76,6 +78,12 @@ const statusClasses: Record<OccurrenceStatus, string> = {
           <TableCell>
             {{ occurrence.transaction.description }}
             <span
+              v-if="occurrence.transaction.type === 'refund'"
+              class="ml-2 inline-flex items-center rounded-full border border-green-600/30 bg-green-600/10 px-2 py-0.5 text-xs font-medium text-green-600"
+            >
+              Estorno
+            </span>
+            <span
               v-if="(occurrence.transaction.installment_count ?? 0) > 1"
               class="ml-1 text-xs text-muted-foreground"
             >
@@ -102,12 +110,12 @@ const statusClasses: Record<OccurrenceStatus, string> = {
           <TableCell
             class="text-right"
             :class="
-              occurrence.transaction.type === 'income'
-                ? 'text-green-600'
-                : 'text-red-600'
+              occurrence.transaction.type === 'expense'
+                ? 'text-red-600'
+                : 'text-green-600'
             "
           >
-            {{ formatCents(occurrence.amountCents) }}
+            {{ occurrence.transaction.type === 'refund' ? '−' : '' }}{{ formatCents(occurrence.amountCents) }}
           </TableCell>
           <TableCell
             :class="statusClasses[occurrenceStatus(occurrence, today)]"
@@ -124,9 +132,19 @@ const statusClasses: Record<OccurrenceStatus, string> = {
               Ver detalhes
             </Button>
             <Button
+              v-if="canRefundTransaction(occurrence.transaction)"
+              variant="outline"
+              size="sm"
+              class="mr-1"
+              @click="emit('refund', occurrence.transaction)"
+            >
+              Estornar
+            </Button>
+            <Button
               variant="ghost"
               size="sm"
               class="h-8 w-8 p-0"
+              v-if="occurrence.transaction.type !== 'refund'"
               @click="emit('edit', occurrence.transaction)"
             >
               <span class="sr-only">Editar</span>

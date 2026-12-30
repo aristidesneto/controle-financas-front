@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import type { Category } from "@/types/category";
 import type {
   DeleteScope,
+  RefundFormData,
   Transaction,
   TransactionFormData,
 } from "@/types/transaction";
@@ -11,6 +12,7 @@ import TransactionForm from "@/components/transaction/TransactionForm.vue";
 import TransactionTable from "@/components/transaction/TransactionTable.vue";
 import TransactionDetailsDialog from "@/components/transaction/TransactionDetailsDialog.vue";
 import TransactionDeleteDialog from "@/components/transaction/TransactionDeleteDialog.vue";
+import TransactionRefundDialog from "@/components/transaction/TransactionRefundDialog.vue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,6 +36,7 @@ import {
   occurrenceStatus,
   occurrencesInMonth,
   toIsoDate,
+  type TransactionOccurrence,
 } from "@/helpers/transactionOccurrences";
 import { ChevronLeft, ChevronRight } from "lucide-vue-next";
 import CardComponent from "@/components/cards/CardComponent.vue";
@@ -43,6 +46,7 @@ import { CreditCardService } from "@/services/creditCardService";
 import {
   TransactionService,
   getTransactionFieldErrors,
+  isTransactionInUseError,
 } from "@/services/transactionService";
 
 const transactions = ref<Transaction[]>([]);
@@ -69,6 +73,12 @@ const showConfirmDelete = ref(false);
 const transactionToDelete = ref<Transaction | null>(null);
 const isDeleting = ref(false);
 
+const showRefund = ref(false);
+const refundTransaction = ref<Transaction | null>(null);
+const isRefunding = ref(false);
+const refundErrors = ref<Record<string, string>>({});
+const refundError = ref<string | null>(null);
+
 const currentFilter = ref<"all" | "income" | "expense">("all");
 // "all": sem filtro; "none": sem cartão; senão, id do cartão.
 const cardFilter = ref<string>("all");
@@ -92,6 +102,12 @@ const monthOccurrences = computed(() =>
 
 const today = toIsoDate(new Date());
 
+// Estorno é crédito: entra nas despesas do mês com sinal negativo.
+const isExpenseOrRefund = (o: TransactionOccurrence) =>
+  o.transaction.type === "expense" || o.transaction.type === "refund";
+const signedExpenseCents = (o: TransactionOccurrence) =>
+  o.transaction.type === "refund" ? -o.amountCents : o.amountCents;
+
 const normalizeText = (text: string) =>
   text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
@@ -101,7 +117,9 @@ const filteredOccurrences = computed(() => {
     .filter(
       (o) =>
         (currentFilter.value === "all" ||
-          o.transaction.type === currentFilter.value) &&
+          (currentFilter.value === "expense"
+            ? isExpenseOrRefund(o)
+            : o.transaction.type === currentFilter.value)) &&
         (cardFilter.value === "all" ||
           (cardFilter.value === "none"
             ? o.transaction.payment_method !== "credit_card"
@@ -143,18 +161,16 @@ const totalIncome = computed(() =>
 
 const totalExpense = computed(() =>
   monthOccurrences.value
-    .filter((o) => o.transaction.type === "expense")
-    .reduce((sum, o) => sum + o.amountCents, 0)
+    .filter(isExpenseOrRefund)
+    .reduce((sum, o) => sum + signedExpenseCents(o), 0)
 );
 
 const pendingExpense = computed(() =>
   monthOccurrences.value
     .filter(
-      (o) =>
-        o.transaction.type === "expense" &&
-        occurrenceStatus(o, today) !== "pago"
+      (o) => isExpenseOrRefund(o) && occurrenceStatus(o, today) !== "pago"
     )
-    .reduce((sum, o) => sum + o.amountCents, 0)
+    .reduce((sum, o) => sum + signedExpenseCents(o), 0)
 );
 
 const overdueExpenseCount = computed(
@@ -203,6 +219,42 @@ const handleViewDetails = (transaction: Transaction) => {
   detailsTransaction.value = transaction;
   paymentError.value = null;
   showDetails.value = true;
+};
+
+const handleRefund = (transaction: Transaction) => {
+  refundTransaction.value = transaction;
+  refundErrors.value = {};
+  refundError.value = null;
+  showRefund.value = true;
+};
+
+const handleRefundFromDetails = () => {
+  if (!detailsTransaction.value) return;
+  showDetails.value = false;
+  handleRefund(detailsTransaction.value);
+};
+
+const saveRefund = async (data: RefundFormData) => {
+  if (!refundTransaction.value || isRefunding.value) return;
+
+  try {
+    isRefunding.value = true;
+    refundErrors.value = {};
+    refundError.value = null;
+    await TransactionService.refund(refundTransaction.value.id, data);
+    showRefund.value = false;
+    await loadTransactions();
+  } catch (err) {
+    const fieldErrors = getTransactionFieldErrors(err);
+    if (fieldErrors) {
+      refundErrors.value = fieldErrors;
+    } else {
+      refundError.value = "Erro ao registrar estorno. Tente novamente.";
+      console.error("Erro ao registrar estorno:", err);
+    }
+  } finally {
+    isRefunding.value = false;
+  }
 };
 
 async function loadCategories() {
@@ -322,7 +374,9 @@ const confirmDelete = async (scope: DeleteScope) => {
     showConfirmDelete.value = false;
     await loadTransactions();
   } catch (err) {
-    transactionsError.value = "Erro ao excluir lançamento";
+    transactionsError.value = isTransactionInUseError(err)
+      ? "Este lançamento possui estornos e não pode ser excluído."
+      : "Erro ao excluir lançamento";
     console.error("Erro ao excluir lançamento:", err);
   } finally {
     isDeleting.value = false;
@@ -448,6 +502,7 @@ const confirmDelete = async (scope: DeleteScope) => {
               @details="handleViewDetails"
               @edit="handleEditTransaction"
               @delete="handleDeleteTransaction"
+              @refund="handleRefund"
             />
             <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span class="text-muted-foreground">
@@ -508,6 +563,7 @@ const confirmDelete = async (scope: DeleteScope) => {
       :payment-error="paymentError"
       @close="showDetails = false"
       @set-installment-paid="handleSetInstallmentPaid"
+      @refund="handleRefundFromDetails"
     />
 
     <TransactionDeleteDialog
@@ -517,6 +573,16 @@ const confirmDelete = async (scope: DeleteScope) => {
       :is-loading="isDeleting"
       @close="showConfirmDelete = false"
       @confirm="confirmDelete"
+    />
+
+    <TransactionRefundDialog
+      :is-open="showRefund"
+      :transaction="refundTransaction"
+      :is-saving="isRefunding"
+      :server-errors="refundErrors"
+      :error="refundError"
+      @close="!isRefunding && (showRefund = false)"
+      @save="saveRefund"
     />
   </div>
 </template>

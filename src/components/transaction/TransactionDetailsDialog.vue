@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import type { Category } from "@/types/category";
-import type { Transaction } from "@/types/transaction";
+import type { Transaction, TransactionType } from "@/types/transaction";
 import { paymentMethodLabels } from "@/types/transaction";
 import { formatCents, formatDate } from "@/helpers/money";
 import { formatMonthKey } from "@/helpers/month";
+import { canRefundTransaction } from "@/helpers/transactionRefund";
 import { toIsoDate } from "@/helpers/transactionOccurrences";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -36,6 +38,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: [];
   setInstallmentPaid: [number: number, paidDate: string | null];
+  refund: [];
 }>();
 
 const categoryName = computed(
@@ -43,6 +46,12 @@ const categoryName = computed(
     props.categories.find((c) => c.id === props.transaction?.category_id)
       ?.name ?? "—"
 );
+
+const typeLabels: Record<TransactionType, string> = {
+  income: "Receita",
+  expense: "Despesa",
+  refund: "Estorno",
+};
 
 const statusLabel = (paidDate: string | null | undefined) =>
   paidDate ? `Paga em ${formatDate(paidDate)}` : "Em aberto";
@@ -79,11 +88,15 @@ const canChangePayment = computed(
         <dl class="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
           <div>
             <dt class="text-muted-foreground">Tipo</dt>
-            <dd>{{ transaction.type === "income" ? "Receita" : "Despesa" }}</dd>
+            <dd>{{ typeLabels[transaction.type] }}</dd>
           </div>
           <div>
             <dt class="text-muted-foreground">Valor total</dt>
             <dd>{{ formatCents(transaction.amount_cents) }}</dd>
+          </div>
+          <div v-if="transaction.refunded_cents > 0">
+            <dt class="text-muted-foreground">Estornado</dt>
+            <dd>{{ formatCents(transaction.refunded_cents) }}</dd>
           </div>
           <div>
             <dt class="text-muted-foreground">Forma de pagamento</dt>
@@ -174,6 +187,10 @@ const canChangePayment = computed(
             </Table>
           </div>
         </section>
+
+        <DialogFooter v-if="canRefundTransaction(transaction)">
+          <Button variant="outline" @click="emit('refund')">Estornar</Button>
+        </DialogFooter>
       </template>
     </DialogContent>
   </Dialog>

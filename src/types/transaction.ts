@@ -1,8 +1,11 @@
 import type { CategoryType } from "@/types/category";
 
-export type TransactionType = Extract<CategoryType, "income" | "expense">;
+/** Tipo como a API devolve. `refund` é estorno de uma despesa (`refund_of_id`). */
+export type TransactionType = Extract<CategoryType, "income" | "expense"> | "refund";
+/** Tipo aceito pelo formulário: estorno nasce só pelo endpoint de estornos. */
+export type TransactionFormType = Exclude<TransactionType, "refund">;
 /** Filtro de tipo da listagem. `all` não filtra por tipo. */
-export type TransactionTypeFilter = TransactionType | "all";
+export type TransactionTypeFilter = TransactionFormType | "all";
 
 export type PaymentMethod =
   | "cash"
@@ -50,6 +53,10 @@ export interface Transaction {
   recurrence_end?: string | null;
   /** Série: ocorrências criadas juntas compartilham o mesmo id. Nulo sem recorrência. */
   recurrence_id?: string | null;
+  /** Estorno: id da despesa estornada. Presente somente com `type` `refund`. */
+  refund_of_id?: string | null;
+  /** Soma dos estornos da despesa em centavos; 0 sem estorno e em não despesas. Gerado pelo servidor. */
+  refunded_cents: number;
   created_at: string;
   updated_at?: string | null;
 }
@@ -57,7 +64,7 @@ export interface Transaction {
 /** Dados do formulário. Datas no formato YYYY-MM-DD. */
 export interface TransactionFormData {
   category_id: string;
-  type: TransactionType;
+  type: TransactionFormType;
   amount_cents: number;
   description: string;
   notes: string;
@@ -73,6 +80,20 @@ export interface TransactionFormData {
   credit_card_id?: string;
   /** Fatura (YYYY-MM) de vencimento. Opcional com `credit_card`; omitido, o servidor usa a data da compra. */
   invoice_month?: string;
+}
+
+/** Estorno de despesa. Datas YYYY-MM-DD. Categoria, cartão e forma de pagamento vêm da despesa. */
+export interface RefundFormData {
+  amount_cents: number;
+  description: string;
+  notes: string;
+  transaction_date: string;
+  /** Ausente com cartão: o servidor calcula o vencimento. */
+  due_date?: string;
+  /** Fatura (YYYY-MM) do estorno com cartão. Omitido, o servidor usa a data do estorno. */
+  invoice_month?: string;
+  /** Parcelas do estorno (1 a 360). Uma parcela quando 1. */
+  installment_count: number;
 }
 
 /** Frequência da recorrência. A API só cria séries mensais. */
