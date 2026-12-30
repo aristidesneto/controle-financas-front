@@ -7,7 +7,7 @@ import type {
   RecurrenceFrequency,
   Transaction,
   TransactionFormData,
-  TransactionType,
+  TransactionFormType,
 } from "@/types/transaction";
 import {
   paymentMethodLabels,
@@ -38,6 +38,7 @@ const props = defineProps<{
   creditCards: CreditCard[];
   serverErrors: Record<string, string>;
   isSaving?: boolean;
+  lockedCreditCard?: { creditCardId: string; invoiceMonth: string };
 }>();
 
 const emit = defineEmits<{
@@ -52,7 +53,7 @@ const emit = defineEmits<{
 const MAX_INSTALLMENTS = 360;
 const today = () => new Date().toISOString().split("T")[0];
 
-const type = ref<TransactionType>("expense");
+const type = ref<TransactionFormType>("expense");
 const categoryId = ref("");
 const amount = ref<number | undefined>(undefined);
 const description = ref("");
@@ -92,6 +93,12 @@ const isCreditCard = computed(() => paymentMethod.value === "credit_card");
 // Lançamento existente mantém a recorrência: o servidor não aceita mudar is_recurring na edição.
 const isEditing = computed(() => !!props.transaction);
 
+// Com estornos, o servidor rejeita qualquer alteração de valor (PUT, 422 em amount_cents); o campo fica travado.
+const isAmountLocked = computed(() => (props.transaction?.refunded_cents ?? 0) > 0);
+
+// Novo lançamento aberto pela tela do cartão: cartão, fatura, forma de pagamento e tipo são fixos.
+const isLocked = computed(() => !isEditing.value && !!props.lockedCreditCard);
+
 // Pagamento à vista é uma parcela só, gravada pelo PATCH da parcela 1. Parcelado tem status por parcela, fora deste formulário.
 const paymentStatusAvailable = computed(
   () => !(isInstallment.value && installmentsAllowed.value)
@@ -104,7 +111,7 @@ const errorFor = (field: string) => props.serverErrors[field];
 
 function resetForm() {
   const t = props.transaction;
-  type.value = t?.type ?? "expense";
+  type.value = t && t.type !== "refund" ? t.type : "expense";
   categoryId.value = t?.category_id ?? "";
   amount.value = t ? t.amount_cents / 100 : undefined;
   description.value = t?.description ?? "";
@@ -122,6 +129,14 @@ function resetForm() {
   recurrenceEnd.value = t?.recurrence_end?.slice(0, 10) ?? "";
   isPaid.value = originalPaid.value !== null;
   paidDate.value = originalPaid.value ?? today();
+
+  if (props.lockedCreditCard && !t) {
+    type.value = "expense";
+    paymentMethod.value = "credit_card";
+    creditCardId.value = props.lockedCreditCard.creditCardId;
+    invoiceMonth.value = props.lockedCreditCard.invoiceMonth;
+    isRecurring.value = false;
+  }
 }
 
 watch(
@@ -217,6 +232,7 @@ const handleSubmit = () => {
                 :variant="type === 'income' ? 'default' : 'outline'"
                 :aria-pressed="type === 'income'"
                 class="h-11"
+                :disabled="isEditing || isLocked"
                 @click="type = 'income'"
               >
                 Receita
@@ -226,6 +242,7 @@ const handleSubmit = () => {
                 :variant="type === 'expense' ? 'default' : 'outline'"
                 :aria-pressed="type === 'expense'"
                 class="h-11"
+                :disabled="isEditing || isLocked"
                 @click="type = 'expense'"
               >
                 Despesa
@@ -251,8 +268,12 @@ const handleSubmit = () => {
                   min="0.01"
                   placeholder="0,00"
                   class="h-12 pl-10 text-xl font-semibold"
+                  :disabled="isAmountLocked"
                 />
               </div>
+              <p v-if="isAmountLocked" class="text-sm text-muted-foreground">
+                Com estornos, o valor não pode ser alterado. Remova os estornos para corrigi-lo.
+              </p>
               <p v-if="errorFor('amount_cents')" class="text-sm text-red-500">
                 {{ errorFor("amount_cents") }}
               </p>
@@ -297,7 +318,7 @@ const handleSubmit = () => {
 
             <div class="grid gap-2">
               <Label for="payment_method">Forma de pagamento</Label>
-              <Select v-model="paymentMethod">
+              <Select v-model="paymentMethod" :disabled="isLocked">
                 <SelectTrigger id="payment_method" class="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -323,7 +344,7 @@ const handleSubmit = () => {
           >
             <div class="grid gap-2">
               <Label for="credit_card">Cartão</Label>
-              <Select v-model="creditCardId">
+              <Select v-model="creditCardId" :disabled="isLocked">
                 <SelectTrigger id="credit_card" class="w-full">
                   <SelectValue placeholder="Selecione o cartão" />
                 </SelectTrigger>
@@ -460,7 +481,7 @@ const handleSubmit = () => {
             </p>
           </section>
 
-          <section class="grid gap-3">
+          <section v-if="!isLocked" class="grid gap-3">
             <label
               for="is_recurring"
               class="flex min-h-11 items-center gap-3 text-sm font-medium"

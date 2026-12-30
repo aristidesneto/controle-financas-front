@@ -4,10 +4,11 @@ import { useRoute } from "vue-router";
 import { ChevronLeft, ChevronRight } from "lucide-vue-next";
 import type { Category } from "@/types/category";
 import type { CreditCard, CreditCardInvoice, CreditCardSummary, InvoiceStatus } from "@/types/creditCard";
-import type { DeleteScope, Transaction, TransactionFormData } from "@/types/transaction";
+import type { DeleteScope, RefundFormData, Transaction, TransactionFormData } from "@/types/transaction";
 import TransactionForm from "@/components/transaction/TransactionForm.vue";
 import TransactionDetailsDialog from "@/components/transaction/TransactionDetailsDialog.vue";
 import TransactionDeleteDialog from "@/components/transaction/TransactionDeleteDialog.vue";
+import TransactionRefundDialog from "@/components/transaction/TransactionRefundDialog.vue";
 import CardComponent from "@/components/cards/CardComponent.vue";
 import CardResume from "@/components/cards/CardResume.vue";
 import { Button } from "@/components/ui/button";
@@ -18,9 +19,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatCents, formatDate } from "@/helpers/money";
 import { formatYearMonth, shiftYearMonth, toMonthKey, yearMonthOf, type YearMonth } from "@/helpers/month";
 import { toIsoDate } from "@/helpers/transactionOccurrences";
+import { refundBlockReason } from "@/helpers/transactionRefund";
 import { CategoryService } from "@/services/categoryService";
 import { CreditCardService } from "@/services/creditCardService";
-import { TransactionService, getTransactionFieldErrors } from "@/services/transactionService";
+import { TransactionService, getTransactionFieldErrors, isTransactionInUseError } from "@/services/transactionService";
 
 const route = useRoute();
 const cardId = computed(() => String(route.params.id));
@@ -31,6 +33,7 @@ const period = ref<YearMonth>(initialMonth
   : yearMonthOf(new Date()));
 const periodLabel = computed(() => formatYearMonth(period.value));
 const month = computed(() => toMonthKey(period.value));
+const lockedCard = computed(() => ({ creditCardId: cardId.value, invoiceMonth: month.value }));
 const page = ref(1);
 const pageSize = 20;
 const invoice = ref<CreditCardInvoice | null>(null);
@@ -41,7 +44,8 @@ const isLoading = ref(false);
 const error = ref<string | null>(null);
 const actionError = ref<string | null>(null);
 const actionLoading = ref(false);
-const lastAction = ref<{ id: string; action: "details" | "edit" | "delete" } | null>(null);
+type TransactionAction = "details" | "edit" | "delete" | "refund";
+const lastAction = ref<{ id: string; action: TransactionAction } | null>(null);
 const statusLabels: Record<InvoiceStatus, string> = {
   empty: "Vazia", unpaid: "Em aberto", partial: "Parcialmente paga", paid: "Paga",
 };
@@ -54,6 +58,11 @@ const isSaving = ref(false);
 const showDelete = ref(false);
 const transactionToDelete = ref<Transaction | null>(null);
 const isDeleting = ref(false);
+const showRefund = ref(false);
+const refundTransaction = ref<Transaction | null>(null);
+const isRefunding = ref(false);
+const refundErrors = ref<Record<string, string>>({});
+const refundError = ref<string | null>(null);
 const showDetails = ref(false);
 const detailsTransaction = ref<Transaction | null>(null);
 const isUpdatingPayment = ref(false);
@@ -109,6 +118,7 @@ watch([cardId, period], () => {
   showForm.value = false;
   showDelete.value = false;
   showDetails.value = false;
+  showRefund.value = false;
   confirmUndo.value = null;
   modalError.value = null;
   invoicePaymentError.value = null;
@@ -122,7 +132,7 @@ watch([cardId, month, page], () => {
 watch([cardId, month, page], load, { immediate: true, flush: "post" });
 onBeforeUnmount(() => { active = false; request++; actionRequest++; context++; });
 
-async function openTransaction(id: string, action: "details" | "edit" | "delete") {
+async function openTransaction(id: string, action: TransactionAction) {
   const current = ++actionRequest;
   lastAction.value = { id, action };
   actionLoading.value = true;
@@ -142,6 +152,16 @@ async function openTransaction(id: string, action: "details" | "edit" | "delete"
       selectedTransaction.value = transaction;
       formErrors.value = {};
       showForm.value = true;
+    } else if (action === "refund") {
+      const blockReason = refundBlockReason(transaction);
+      if (blockReason) {
+        actionError.value = blockReason;
+        return;
+      }
+      refundTransaction.value = transaction;
+      refundErrors.value = {};
+      refundError.value = null;
+      showRefund.value = true;
     } else {
       transactionToDelete.value = transaction;
       showDelete.value = true;
@@ -184,22 +204,39 @@ function saveTransaction(data: TransactionFormData, paidChange: { paidDate: stri
   void performSave(data, paidChange);
 }
 
-async function performSave(data: TransactionFormData, paidChange: { paidDate: string | null } | null) {
-  if (!selectedTransaction.value || isSaving.value) return;
+async function openNewTransaction() {
   const current = context;
-  const id = selectedTransaction.value.id;
+  actionError.value = null;
+  try {
+    const cards = creditCards.value ?? (await CreditCardService.list());
+    if (current !== context || !active) return;
+    creditCards.value = cards;
+    selectedTransaction.value = undefined;
+    formErrors.value = {};
+    modalError.value = null;
+    showForm.value = true;
+  } catch (err) {
+    if (current === context && active) actionError.value = "Erro ao carregar os cartões. Tente novamente.";
+    console.error("Erro ao carregar cartões:", err);
+  }
+}
+
+async function performSave(data: TransactionFormData, paidChange: { paidDate: string | null } | null) {
+  if (isSaving.value) return;
+  const current = context;
+  const id = selectedTransaction.value?.id;
   isSaving.value = true;
   formErrors.value = {};
   modalError.value = null;
   let updateSucceeded = false;
   try {
-    const updated = await TransactionService.update(id, data);
+    const saved = id ? await TransactionService.update(id, data) : await TransactionService.create(data);
     updateSucceeded = true;
     if (paidChange) {
-      if (updated.payment_method === "credit_card" && updated.credit_card_id && updated.invoice_month) {
-        await CreditCardService.setInvoicePaid(updated.credit_card_id, updated.invoice_month, paidChange.paidDate);
+      if (saved.payment_method === "credit_card" && saved.credit_card_id && saved.invoice_month) {
+        await CreditCardService.setInvoicePaid(saved.credit_card_id, saved.invoice_month, paidChange.paidDate);
       } else {
-        await TransactionService.setInstallmentPaid(id, 1, paidChange.paidDate);
+        await TransactionService.setInstallmentPaid(saved.id, 1, paidChange.paidDate);
       }
     }
     if (current === context && active) {
@@ -233,10 +270,43 @@ async function confirmDelete(scope: DeleteScope) {
     if (current === context && active) showDelete.value = false;
     if (active) await load();
   } catch (err) {
-    if (current === context && active) modalError.value = "Erro ao excluir lançamento. Tente novamente.";
+    if (current === context && active) {
+      modalError.value = isTransactionInUseError(err)
+        ? "Este lançamento possui estornos e não pode ser excluído."
+        : "Erro ao excluir lançamento. Tente novamente.";
+    }
     console.error("Erro ao excluir lançamento:", err);
   } finally {
     isDeleting.value = false;
+  }
+}
+
+function refundFromDetails() {
+  if (!detailsTransaction.value) return;
+  showDetails.value = false;
+  void openTransaction(detailsTransaction.value.id, "refund");
+}
+
+async function saveRefund(data: RefundFormData) {
+  if (!refundTransaction.value || isRefunding.value) return;
+  const current = context;
+  const id = refundTransaction.value.id;
+  isRefunding.value = true;
+  refundErrors.value = {};
+  refundError.value = null;
+  try {
+    await TransactionService.refund(id, data);
+    if (current === context && active) showRefund.value = false;
+    if (active) await load();
+  } catch (err) {
+    if (current === context && active) {
+      const fields = getTransactionFieldErrors(err);
+      if (fields) refundErrors.value = fields;
+      else refundError.value = "Erro ao registrar estorno. Tente novamente.";
+    }
+    console.error("Erro ao registrar estorno:", err);
+  } finally {
+    isRefunding.value = false;
   }
 }
 
@@ -260,9 +330,12 @@ async function setInstallmentPaid(number: number, paidDate: string | null) {
 
 <template>
   <div class="space-y-4">
-    <div class="space-y-1">
-      <RouterLink :to="{ name: 'credit-cards', query: { month } }" class="text-sm text-muted-foreground hover:underline">← Cartões</RouterLink>
-      <h2 class="text-3xl font-bold tracking-tight">{{ invoice?.credit_card_id === cardId ? invoice.name : "Cartão" }}</h2>
+    <div class="flex items-start justify-between gap-2">
+      <div class="space-y-1">
+        <RouterLink :to="{ name: 'credit-cards', query: { month } }" class="text-sm text-muted-foreground hover:underline">← Cartões</RouterLink>
+        <h2 class="text-3xl font-bold tracking-tight">{{ invoice?.credit_card_id === cardId ? invoice.name : "Cartão" }}</h2>
+      </div>
+      <Button size="sm" @click="openNewTransaction">Novo lançamento</Button>
     </div>
 
     <div class="flex items-center justify-between gap-2">
@@ -318,14 +391,15 @@ async function setInstallmentPaid(number: number, paidDate: string | null) {
               <TableBody>
                 <TableRow v-for="item in invoice.items" :key="`${item.transaction_id}-${item.number}`">
                   <TableCell>{{ formatDate(item.purchase_date) }}</TableCell>
-                  <TableCell>{{ item.description }}</TableCell>
+                  <TableCell>{{ item.description }}<span v-if="item.type === 'refund'" class="ml-2 inline-flex items-center rounded-full border border-green-600/30 bg-green-600/10 px-2 py-0.5 text-xs font-medium text-green-600">Estorno</span></TableCell>
                   <TableCell>{{ categoryName(item.category_id) }}</TableCell>
                   <TableCell>{{ item.number }}/{{ item.installment_count }}</TableCell>
-                  <TableCell>{{ formatCents(item.amount_cents) }}</TableCell>
+                  <TableCell :class="item.type === 'refund' ? 'text-green-600' : undefined">{{ item.type === 'refund' ? '−' : '' }}{{ formatCents(item.amount_cents) }}</TableCell>
                   <TableCell>{{ item.paid_date ? `Paga em ${formatDate(item.paid_date)}` : "Em aberto" }}</TableCell>
                   <TableCell><div class="flex gap-1">
                     <Button variant="ghost" size="sm" :disabled="actionLoading" @click="openTransaction(item.transaction_id, 'details')">Detalhes</Button>
-                    <Button variant="ghost" size="sm" :disabled="actionLoading" @click="openTransaction(item.transaction_id, 'edit')">Editar</Button>
+                    <Button v-if="item.type === 'expense'" variant="ghost" size="sm" :disabled="actionLoading" @click="openTransaction(item.transaction_id, 'refund')">Estornar</Button>
+                    <Button v-if="item.type !== 'refund'" variant="ghost" size="sm" :disabled="actionLoading" @click="openTransaction(item.transaction_id, 'edit')">Editar</Button>
                     <Button variant="ghost" size="sm" :disabled="actionLoading" @click="openTransaction(item.transaction_id, 'delete')">Excluir</Button>
                   </div></TableCell>
                 </TableRow>
@@ -344,9 +418,10 @@ async function setInstallmentPaid(number: number, paidDate: string | null) {
       </CardComponent>
     </template>
 
-    <TransactionForm :is-open="showForm" :transaction="selectedTransaction" :categories="categories ?? []" :credit-cards="creditCards ?? []" :server-errors="formErrors" :is-saving="isSaving" @close="!isSaving && (showForm = false)" @save="saveTransaction" />
-    <TransactionDetailsDialog :is-open="showDetails" :transaction="detailsTransaction" :categories="categories ?? []" :is-updating-payment="isUpdatingPayment" :payment-error="detailsPaymentError" @close="!isUpdatingPayment && (showDetails = false)" @set-installment-paid="setInstallmentPaid" />
+    <TransactionForm :is-open="showForm" :transaction="selectedTransaction" :categories="categories ?? []" :credit-cards="creditCards ?? []" :locked-credit-card="lockedCard" :server-errors="formErrors" :is-saving="isSaving" @close="!isSaving && (showForm = false)" @save="saveTransaction" />
+    <TransactionDetailsDialog :is-open="showDetails" :transaction="detailsTransaction" :categories="categories ?? []" :is-updating-payment="isUpdatingPayment" :payment-error="detailsPaymentError" @close="!isUpdatingPayment && (showDetails = false)" @set-installment-paid="setInstallmentPaid" @refund="refundFromDetails" />
     <TransactionDeleteDialog :is-open="showDelete" :name="transactionToDelete?.description ?? ''" :is-recurring="transactionToDelete?.is_recurring ?? false" :is-loading="isDeleting" @close="!isDeleting && (showDelete = false)" @confirm="confirmDelete" />
+    <TransactionRefundDialog :is-open="showRefund" :transaction="refundTransaction" :is-saving="isRefunding" :server-errors="refundErrors" :error="refundError" @close="!isRefunding && (showRefund = false)" @save="saveRefund" />
 
     <Dialog :open="!!confirmUndo" @update:open="!isPaying && !isSaving && (confirmUndo = null)">
       <DialogContent>
