@@ -8,6 +8,8 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
 } from "@/components/ui/breadcrumb";
+import NavUser from "@/components/NavUser.vue";
+import ThemeToggle from "@/components/ThemeToggle.vue";
 import { Separator } from "@/components/ui/separator";
 import {
   SidebarInset,
@@ -48,11 +50,7 @@ async function handleLogout() {
 <template>
   <div>
     <SidebarProvider>
-      <AppSidebar
-        :user="user"
-        :user-error="userError"
-        @logout="handleLogout"
-      />
+      <AppSidebar />
       <SidebarInset>
         <header
           class="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12"
@@ -67,6 +65,14 @@ async function handleLogout() {
                 </BreadcrumbItem>
               </BreadcrumbList>
             </Breadcrumb>
+          </div>
+          <div class="ml-auto flex items-center gap-2 px-4">
+            <ThemeToggle />
+            <NavUser
+              :user="user"
+              :user-error="userError"
+              @logout="handleLogout"
+            />
           </div>
         </header>
         <div class="flex flex-1 flex-col p-8 pt-6 w-full">

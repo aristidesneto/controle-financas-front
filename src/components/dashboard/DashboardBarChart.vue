@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { getColorByName } from "@/helpers/colors";
+import { useTheme } from "@/lib/theme";
 import { Bar } from "vue-chartjs";
 import {
   Chart as ChartJS,
@@ -24,6 +25,8 @@ const props = defineProps<{
   monthly: DashboardMonth[];
   loading: boolean;
 }>();
+
+const { isDark } = useTheme();
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
@@ -61,15 +64,24 @@ const chartData = computed(() => ({
   ],
 }));
 
-const chartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      position: "top" as const,
+const chartOptions = computed(() => {
+  const text = isDark.value ? "#cbd5e1" : "#525252";
+  const grid = isDark.value ? "rgba(148, 163, 184, 0.15)" : "rgba(0, 0, 0, 0.1)";
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        position: "top" as const,
+        labels: { color: text },
+      },
     },
-  },
-};
+    scales: {
+      x: { ticks: { color: text }, grid: { color: grid } },
+      y: { ticks: { color: text }, grid: { color: grid } },
+    },
+  };
+});
 </script>
 
 <template>

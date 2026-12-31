@@ -6,11 +6,9 @@ import {
   Tags,
   Wallet,
 } from "lucide-vue-next";
-import NavUser from "@/components/NavUser.vue";
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarHeader,
   SidebarMenu,
@@ -18,17 +16,6 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import type { UserResponse } from "@/types/user";
-
-defineProps<{
-  user: UserResponse | null;
-  userError: boolean;
-}>();
-
-const emit = defineEmits<{
-  logout: [];
-}>();
-
 const menuItems = [
   { title: "Dashboard", route: "dashboard", icon: LayoutDashboard },
   { title: "Lançamentos", route: "transactions", icon: Receipt },
@@ -72,13 +59,6 @@ const menuItems = [
         </SidebarMenu>
       </SidebarGroup>
     </SidebarContent>
-    <SidebarFooter>
-      <NavUser
-        :user="user"
-        :user-error="userError"
-        @logout="emit('logout')"
-      />
-    </SidebarFooter>
     <SidebarRail />
   </Sidebar>
 </template>
