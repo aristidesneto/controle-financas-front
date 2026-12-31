@@ -18,23 +18,11 @@ const props = defineProps<{
   note?: string;
 }>();
 
-const paletteClasses = {
-  blue: {
-    card: "border-blue-200/70 bg-gradient-to-br from-blue-50 to-white dark:border-blue-900/60 dark:from-blue-950/40 dark:to-transparent",
-    icon: "bg-blue-500 text-white",
-  },
-  emerald: {
-    card: "border-emerald-200/70 bg-gradient-to-br from-emerald-50 to-white dark:border-emerald-900/60 dark:from-emerald-950/40 dark:to-transparent",
-    icon: "bg-emerald-500 text-white",
-  },
-  rose: {
-    card: "border-rose-200/70 bg-gradient-to-br from-rose-50 to-white dark:border-rose-900/60 dark:from-rose-950/40 dark:to-transparent",
-    icon: "bg-rose-500 text-white",
-  },
-  amber: {
-    card: "border-amber-200/70 bg-gradient-to-br from-amber-50 to-white dark:border-amber-900/60 dark:from-amber-950/40 dark:to-transparent",
-    icon: "bg-amber-500 text-white",
-  },
+const paletteIconClass = {
+  blue: "bg-blue-500 text-white",
+  emerald: "bg-emerald-500 text-white",
+  rose: "bg-rose-500 text-white",
+  amber: "bg-amber-500 text-white",
 } as const;
 
 const toneClass = {
@@ -52,13 +40,13 @@ const toneIcon = computed(() => {
 </script>
 
 <template>
-  <Card :class="paletteClasses[props.palette].card">
+  <Card>
     <CardContent class="space-y-4 p-5">
       <div class="flex items-center justify-between gap-3">
         <p class="text-sm font-medium text-muted-foreground">{{ props.title }}</p>
         <span
           class="flex size-9 shrink-0 items-center justify-center rounded-xl shadow-sm"
-          :class="paletteClasses[props.palette].icon"
+          :class="paletteIconClass[props.palette]"
         >
           <component :is="props.icon" class="size-4" />
         </span>
