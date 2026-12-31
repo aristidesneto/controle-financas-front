@@ -27,7 +27,7 @@ const router = createRouter({
           path: "transactions",
           name: "transactions",
           component: () => import("../pages/TransactionsPage.vue"),
-          meta: { title: "Despesas" },
+          meta: { title: "Lançamentos" },
         },
         {
           path: "credit-cards",

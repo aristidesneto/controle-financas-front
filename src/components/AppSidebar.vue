@@ -31,7 +31,7 @@ const emit = defineEmits<{
 
 const menuItems = [
   { title: "Dashboard", route: "dashboard", icon: LayoutDashboard },
-  { title: "Despesas", route: "transactions", icon: Receipt },
+  { title: "Lançamentos", route: "transactions", icon: Receipt },
   { title: "Cartões", route: "credit-cards", icon: CreditCard },
   { title: "Categorias", route: "categories", icon: Tags },
 ];
