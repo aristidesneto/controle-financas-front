@@ -274,15 +274,20 @@ function confirmImport() {
                   <span>Valor: {{ row.installment ? formatCents(row.installment.amount_cents) : '—' }}</span>
                 </div>
                 <p v-if="row.line?.message" class="whitespace-pre-line">{{ row.line.message }}</p>
-                <p v-else-if="row.line?.status === 'review'">Esta linha precisa de revisão.</p>
-                <p v-if="row.line?.transaction_id" class="break-all">Lançamento: <span class="select-all">{{ row.line.transaction_id }}</span></p>
-                <div v-if="row.line?.candidates.length" class="space-y-1">
-                  <p>UUIDs de candidatas (selecione para copiar):</p>
-                  <ul class="space-y-1">
-                    <li v-for="candidate in row.line.candidates" :key="candidate"><input :value="candidate" :aria-label="`UUID da candidata ${candidate}`" readonly class="border-input bg-background w-full rounded border p-1 font-mono text-xs" /></li>
-                  </ul>
+                <p v-if="row.line?.status === 'existing' && row.line.transaction_id" class="break-all text-muted-foreground">Compra vinculada: <span class="select-all font-mono text-xs">{{ row.line.transaction_id }}</span></p>
+                <div v-if="row.line?.status === 'review'" class="space-y-2 rounded-md bg-muted/50 p-3">
+                  <p class="font-medium">Como resolver</p>
+                  <template v-if="row.line.candidates.length">
+                    <p>Esta linha pode ser uma compra já importada. Para vincular, copie o UUID abaixo para a coluna <code>transaction_id</code> do CSV. Se for outra compra, use <code>action=new</code>.</p>
+                    <ul class="space-y-2">
+                      <li v-for="candidate in row.line.candidates" :key="candidate" class="space-y-1">
+                        <span class="text-xs text-muted-foreground">Candidata</span>
+                        <input :value="candidate" :aria-label="`UUID da candidata ${candidate}`" readonly class="border-input bg-background w-full rounded border p-1 font-mono text-xs select-all" />
+                      </li>
+                    </ul>
+                  </template>
+                  <p v-else>Nenhuma compra existente corresponde a esta linha. Corrija a linha conforme o motivo acima e gere outra prévia.</p>
                 </div>
-                <p v-else-if="row.line?.status === 'review'">Nenhuma candidata informada.</p>
               </li>
             </ul>
             <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
