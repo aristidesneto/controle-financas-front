@@ -56,7 +56,7 @@ const onSubmit = handleSubmit((values) => {
           v-bind="emailAttrs"
           v-model="email"
           type="email"
-          placeholder="m@example.com"
+          placeholder="Informe seu e-mail"
           autocomplete="email"
         />
         <p v-if="errors.email" class="text-sm text-red-500">
@@ -70,6 +70,7 @@ const onSubmit = handleSubmit((values) => {
           v-bind="passwordAttrs"
           v-model="password"
           type="password"
+          placeholder="Informe sua senha"
           autocomplete="current-password"
         />
         <p v-if="errors.password" class="text-sm text-red-500">
