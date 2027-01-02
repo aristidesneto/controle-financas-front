@@ -3,11 +3,11 @@ import { AuthService } from "@/services/authService";
 import { clearToken, getToken, setToken } from "@/lib/session";
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "http://localhost:8080",
+  baseURL: import.meta.env.VITE_API_URL || "http://localhost:8080/api",
   headers: {
     "Content-Type": "application/json",
   },
-  // Cookie de refresh (HttpOnly, path /auth) só vai com credenciais; o backend libera AllowCredentials.
+  // Cookie de refresh (HttpOnly, path /api/auth) só vai com credenciais; o backend libera AllowCredentials.
   withCredentials: true,
 });
 
